@@ -1,6 +1,6 @@
 # HarnessAMS-SmartAnaSim
 
-> Simulator tools, pure and standalone — Spectre netlist pre-check (format/value validation for hand-written run directories), S-parameter reading/extraction, Virtuoso schematic interaction (command/SKILL-text assembly for the netlist <-> OA round trip), and on-demand post-run data-integrity diagnostics. No other plugin is required: the sweep worker and the analysis scripts under `scripts/` run with plain python, and the bundled `smart-spectre` skill documents the whole configuration surface (the HarnessAMS suite drives the same workers through its own managed batch channel, with the workspace `sim_scripts_dir` pointing at this package's `scripts/` tree). npm package `dsh-harnessams-smart-ana-sim`, row id `harnessams-smart-ana-sim`. Install paths and the compatibility matrix live in the top-level `HarnessAMS` repo.
+> Simulator tools, pure and standalone — Spectre netlist pre-check (format/value validation for hand-written run directories), S-parameter reading/extraction, Virtuoso schematic interaction (command/SKILL-text assembly for the netlist <-> OA round trip), and on-demand post-run data-integrity diagnostics. No other plugin is required: the sweep worker and the analysis scripts under `scripts/` run with plain python, and the bundled `smart-spectre` skill documents the whole configuration surface (the HarnessAMS suite drives the same workers through its own managed batch channel, with the workspace `sim_scripts_dir` pointing at this package's `scripts/` tree). npm package `dsh-harnessams-smart-ana-sim`, row id `harnessams-smart-ana-sim`. Install paths and the compatibility matrix live in the top-level `HarnessAMS` repo. This repo's docs describe the current implementation only; development history lives in the root HarnessAMSproject repo's stage chronicle.
 
 ## Tool surface (7)
 
@@ -19,7 +19,7 @@ python <pkg>/scripts/spectre/spectre_sweep_worker.py --work-dir <run dir> [--max
 python <pkg>/scripts/spectre/spectre_psf_parse.py  --work-dir <run dir> [--format csv]
 ```
 
-run anywhere python exists (the worker needs Spectre on that host). The worker records its measured toolchain (its own interpreter, the resolved spectre, the hostname) into `sweep_progress.json` — the HarnessAMS self-check reads it back to pin the project's cluster toolchain (D-006/D-003). The bundled `smart-spectre` skill carries the full contracts — template rules, the `sweep_config.json` schema, smart timeouts, protocol files, the S-parameter chain, cascade netlist stitching, the PSS variant, and the Virtuoso schematic round-trip — as a root page plus named companion pages.
+run anywhere python exists (the worker needs Spectre on that host). The worker records its measured toolchain (its own interpreter, the resolved spectre, the hostname) into `sweep_progress.json` — the HarnessAMS self-check reads it back to pin the project's cluster toolchain (D-006/D-003). The bundled `smart-spectre` skill carries the full contracts — template rules, the `sweep_config.json` schema, smart timeouts, protocol files, cascade netlist stitching, the swept-PSS configuration, and the Virtuoso schematic round-trip — as a root page plus four companion pages (`spectre-cli`, `spectre-grammar`, `virtuoso-import`, `virtuoso-export`); the `snp_*` tools carry their own descriptions and are out of the skill's scope.
 
 ## Post-run data-integrity diagnostics (`post_check`)
 
@@ -57,16 +57,17 @@ src/
   index.js                 entry: registers the 7 tools + the smart-spectre skill
   tool.js                  parameter DSL -> valid JSON Schema compiler + validation
   skills.js                bundled-skill registration (resourceBase = the skill dir)
+  subagent.js              shared subagent identity/state policy (byte-mirrored with HarnessAMS)
   py.js                    python spawn channel, script paths, error text
   precheck.js              the JS netlist pre-check engine (chain + families)
   tools/
     spectre.js  snp.js  vsch.js  post.js
 skills/
-  smart-spectre/           SKILL.md (generic format + index) and the companion
-                           pages worker-config / analysis-scripts / s-params /
-                           cascade / pss-variant / virtuoso-import /
-                           virtuoso-export (the root names every page —
-                           the skill loader does not enumerate the directory)
+  smart-spectre/           SKILL.md (generic format + index) and the four
+                           companion pages spectre-cli / spectre-grammar /
+                           virtuoso-import / virtuoso-export (the root names
+                           every page — the skill loader does not enumerate
+                           the directory)
 scripts/
   common/    common_workspace.py common_units.py common_sweep_engine.py
   spectre/   spectre_sweep_worker.py spectre_checks.py spectre_psf_parse.py
@@ -86,7 +87,7 @@ Every functional area maps to its test files (file-level; the suites run with ba
 | Functional area | Tests |
 |---|---|
 | Plugin entry: 7-tool registration, JSON-Schema compilation, family toggles, deferred snp loading/activation/inheritance | `tests/entry.test.mjs` |
-| `spectre_pre_check` engine (format/sweep/value families, check-params chain, session resolution) | `tests/precheck.test.mjs` |
+| `spectre_pre_check` engine (five families: format/sweep/value/reserved/identifiers, check-params chain, session resolution) | `tests/precheck.test.mjs` |
 | `snp_guide` / `snp_read` / `snp_extract` tool faces + numeric suites | `tests/snp.test.mjs` (mounting `tests/snp_common_test.py`, `tests/snp_extract_test.py`) |
 | `gen_vsch_import` / `gen_vsch_export` scheme contracts | `tests/vsch.test.mjs` |
 | `post_check` tool face + collect-all diagnostics | `tests/post.test.mjs` (mounting `tests/post_check_test.py`) |
@@ -174,7 +175,7 @@ echoes a `port_plan` to confirm. An unphysical result exits 1 with the JSON
 
 ## What the package ships
 
-`src/`, `skills/smart-spectre/` (root page + seven companion pages), `scripts/{common,spectre,snp}` (10 `.py`), `assets/numfallback.py`, `cordis.patch.yml`, plus npm auto-included `package.json`, `README.md`, `LICENSE`. Deliberately not shipped: `tests/` (including `tests/data/` and the manual comparison helper) and any Plotly copy. `PUBLISH.md` holds the tarball checks.
+`src/`, `skills/smart-spectre/` (root page + four companion pages), `scripts/{common,spectre,snp}` (10 `.py`), `assets/numfallback.py`, `cordis.patch.yml`, plus npm auto-included `package.json`, `README.md`, `LICENSE`. Deliberately not shipped: `tests/` (including `tests/data/` and the manual comparison helper) and any Plotly copy. `PUBLISH.md` holds the tarball checks.
 
 ## License
 
