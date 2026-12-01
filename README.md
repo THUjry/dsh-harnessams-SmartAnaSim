@@ -19,7 +19,7 @@ python <pkg>/scripts/spectre/spectre_sweep_worker.py --work-dir <run dir> [--max
 python <pkg>/scripts/spectre/spectre_psf_parse.py  --work-dir <run dir> [--format csv]
 ```
 
-run anywhere python exists (the worker needs Spectre on that host). The worker records its measured toolchain (its own interpreter, the resolved spectre, the hostname) into `sweep_progress.json` — the HarnessAMS self-check reads it back to pin the project's cluster toolchain (D-006/D-003). The bundled `smart-spectre` skill carries the full contracts — template rules, the `sweep_config.json` schema, smart timeouts, protocol files, cascade netlist stitching, the swept-PSS configuration, and the Virtuoso schematic round-trip — as a root page plus four companion pages (`spectre-cli`, `spectre-grammar`, `virtuoso-import`, `virtuoso-export`); the `snp_*` tools carry their own descriptions and are out of the skill's scope.
+run anywhere python exists (the worker needs Spectre on that host). The worker records its measured toolchain (its own interpreter, the resolved spectre, the hostname) into `sweep_progress.json` — the HarnessAMS self-check reads it back to pin the project's cluster toolchain (D-006/D-003). The bundled `smart-spectre` skill carries the full contracts — template rules, the `sweep_config.json` schema, smart timeouts, protocol files, cascade netlist stitching, the swept-PSS configuration, the Virtuoso schematic round-trip, and headless PDK CDF callback invocation — as a root page plus five companion pages (`spectre-cli`, `spectre-grammar`, `virtuoso-import`, `virtuoso-export`, `pcell-cdf-call`); the `snp_*` tools carry their own descriptions and are out of the skill's scope.
 
 ## Post-run data-integrity diagnostics (`post_check`)
 
@@ -63,11 +63,13 @@ src/
   tools/
     spectre.js  snp.js  vsch.js  post.js
 skills/
-  smart-spectre/           SKILL.md (generic format + index) and the four
+  smart-spectre/           SKILL.md (generic format + index), the five
                            companion pages spectre-cli / spectre-grammar /
-                           virtuoso-import / virtuoso-export (the root names
-                           every page — the skill loader does not enumerate
-                           the directory)
+                           virtuoso-import / virtuoso-export / pcell-cdf-call
+                           (the root names every page — the skill loader does
+                           not enumerate the directory), and its own scripts/
+                           folder (cdf reference .il scripts, sweep / loadpull /
+                           cascade templates)
 scripts/
   common/    common_workspace.py common_units.py common_sweep_engine.py
   spectre/   spectre_sweep_worker.py spectre_checks.py spectre_psf_parse.py
