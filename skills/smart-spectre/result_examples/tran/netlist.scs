@@ -1,0 +1,10 @@
+// RC low-pass transient step response -- result_examples/tran (real run)
+// tau = r_val * c_val = 1 us: vout charges to 0.9502 by 3 us, decays to ~0.05 by 6 us.
+simulator lang=spectre
+simulatorOptions options temp=27 tnom=27
+parameters r_val=1k c_val=1n
+V1 (vin 0) vsource type=pulse val0=0 val1=1 rise=50n fall=50n width=3u period=6u
+R1 (vin vout) resistor r=r_val
+C1 (vout 0) capacitor c=c_val
+save vin vout
+tran tran stop=6u

@@ -1,0 +1,10 @@
+// RC low-pass DC input sweep -- result_examples/dc (real run)
+// The capacitor is an open at DC, so vout tracks vin exactly across the sweep.
+simulator lang=spectre
+simulatorOptions options temp=27 tnom=27
+parameters vin_dc=0 r_val=1k c_val=1n
+V1 (vin 0) vsource dc=vin_dc
+R1 (vin vout) resistor r=r_val
+C1 (vout 0) capacitor c=c_val
+save vout
+dc dc param=vin_dc start=0 stop=1 step=0.05

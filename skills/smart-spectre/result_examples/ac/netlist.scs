@@ -1,0 +1,10 @@
+// RC low-pass AC frequency response -- result_examples/ac (real run)
+// fc = 1/(2*pi*r_val*c_val) ~ 159.155 kHz; 251 log points 1 kHz .. 100 MHz.
+simulator lang=spectre
+simulatorOptions options temp=27 tnom=27
+parameters r_val=1k c_val=1n
+V1 (vin 0) vsource dc=0 mag=1
+R1 (vin vout) resistor r=r_val
+C1 (vout 0) capacitor c=c_val
+save vout
+ac ac start=1k stop=100M dec=50

@@ -1,0 +1,184 @@
+HEADER
+"PSFversion" "1.00"
+"simulator" "spectre"
+"version" "21.1.0.949.isr25"
+"date" "10:54:20 PM, Tue Dec 1, 2026"
+"design" "// RC envelope detector, PSS input-frequency sweep -- result_examples/pss (real run)"
+"analysis type" "td.pss"
+"analysis name" "sweeppss-006_pss"
+"analysis description" "Periodic Steady-State Analysis `sweeppss-006_pss': time = (0 s -> 2.85714 us)"
+"xVecSorted" "ascending"
+"tolerance.relative" 1.000000000000000e-03
+"fundamental" 3.500000000000000e+05
+"PORT0:r" 5.000000000000000e+01
+"PORT0:num" 1
+"PORT0:units" "Ohm"
+"start" 0.000000000000000e+00
+"outputstart" 0.000000000000000e+00
+"stop" 2.857142857142857e-06
+"period" 2.857142857142857e-06
+"steadyratio" 1.000000000000000e-03
+"harms" 7
+"step" 2.857142857142857e-09
+"istep" 1.000000000000000e-03
+"maxstep" 1.428571428571429e-08
+"ic" "all"
+"useprevic" "no"
+"skipdc" "no"
+"reltol" 1.000000000000000e-03
+"abstol(V)" 1.000000000000000e-06
+"abstol(I)" 1.000000000000000e-12
+"temp" 2.700000000000000e+01
+"tnom" 2.700000000000000e+01
+"tempeffects" "all"
+"errpreset" "moderate"
+"method" "gear2only"
+"lteratio" 3.500000000000000e+00
+"relref" "alllocal"
+"cmin" 0.000000000000000e+00
+"gmin" 1.000000000000000e-12
+TYPE
+"sweep" FLOAT DOUBLE PROP(
+"key" "sweep"
+)
+"V" FLOAT DOUBLE PROP(
+"units" "V"
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"I" FLOAT DOUBLE PROP(
+"units" "A"
+"key" "branch"
+"tolerance" 1.000000000000000e-12
+)
+"MMF" FLOAT DOUBLE PROP(
+"units" "A*turn"
+"key" "node"
+"tolerance" 1.000000000000000e-12
+)
+"Wb" FLOAT DOUBLE PROP(
+"units" "Wb"
+"key" "node"
+"tolerance" 1.000000000000000e-09
+)
+"Temp" FLOAT DOUBLE PROP(
+"units" "C"
+"key" "node"
+"tolerance" 1.000000000000000e-04
+)
+"Pwr" FLOAT DOUBLE PROP(
+"units" "W"
+"key" "node"
+"tolerance" 1.000000000000000e-09
+)
+"U" FLOAT DOUBLE PROP(
+"units" ""
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"V/Sec" FLOAT DOUBLE PROP(
+"units" "V/s"
+"key" "node"
+"tolerance" 9.999999999999999e-05
+)
+"I/Sec" FLOAT DOUBLE PROP(
+"units" "A/s"
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"1/Sec" FLOAT DOUBLE PROP(
+"units" "1/s"
+"key" "node"
+"tolerance" 9.999999999999999e-05
+)
+"HOD" FLOAT DOUBLE PROP(
+"units" ""
+"key" "node"
+"tolerance" 1.000000000000000e-02
+)
+"Q" FLOAT DOUBLE PROP(
+"units" "Coul"
+"key" "node"
+"tolerance" 1.000000000000000e-15
+)
+SWEEP
+"time" "sweep" PROP(
+"sweep_direction" 0
+"units" "s"
+"plot" 0
+"grid" 1
+)
+TRACE
+"PORT0:p" "I"
+"vout" "V"
+"vin" "V"
+VALUE
+"time" 0.000000000000000e+00
+"PORT0:p" 8.330698890275916e-05
+"vout" 1.691067033223027e-01
+"vin" 4.165349445137776e-03
+"time" 1.785714285714286e-07
+"PORT0:p" -2.519326036522383e-04
+"vout" 1.185177145247958e-01
+"vin" 7.527702345475678e-01
+"time" 3.571428571428572e-07
+"PORT0:p" -2.605485916481738e-03
+"vout" 3.427092183755211e-01
+"vin" 1.283939266549008e+00
+"time" 5.357142857142857e-07
+"PORT0:p" -2.730350077119605e-03
+"vout" 7.579298440113065e-01
+"vin" 1.711241561166593e+00
+"time" 7.142857142857143e-07
+"PORT0:p" -2.038791220962440e-03
+"vout" 1.019621578733756e+00
+"vin" 1.898060438951878e+00
+"time" 8.928571428571428e-07
+"PORT0:p" -7.470888360065689e-04
+"vout" 1.091195526705578e+00
+"vin" 1.810404623222245e+00
+"time" 1.071428571428571e-06
+"PORT0:p" 8.183857549248156e-05
+"vout" 9.401241413379396e-01
+"vin" 1.418305491147719e+00
+"time" 1.250000000000000e-06
+"PORT0:p" -8.330672296496421e-05
+"vout" 7.912354401521060e-01
+"vin" 7.612015285819306e-01
+"time" 1.428571428571429e-06
+"PORT0:p" 8.330662768354956e-05
+"vout" 6.577139527027864e-01
+"vin" 4.165331384177549e-03
+"time" 1.607142857142857e-06
+"PORT0:p" -8.330677162204103e-05
+"vout" 5.527115133613111e-01
+"vin" -7.695322033112812e-01
+"time" 1.785714285714286e-06
+"PORT0:p" 8.330646930056651e-05
+"vout" 4.613912739945994e-01
+"vin" -1.410048238908067e+00
+"time" 1.964285714285714e-06
+"PORT0:p" -8.330640558826242e-05
+"vout" 3.852148472307137e-01
+"vin" -1.851924385301986e+00
+"time" 2.142857142857143e-06
+"PORT0:p" 8.330651496260663e-05
+"vout" 3.247155521841414e-01
+"vin" -1.995834674251870e+00
+"time" 2.321428571428571e-06
+"PORT0:p" -8.330652106237695e-05
+"vout" 2.670686157907021e-01
+"vin" -1.851924391075692e+00
+"time" 2.500000000000000e-06
+"PORT0:p" 8.330691311183799e-05
+"vout" 2.305226273393360e-01
+"vin" -1.410048216717502e+00
+"time" 2.678571428571429e-06
+"PORT0:p" -8.330710997431966e-05
+"vout" 1.820315462138691e-01
+"vin" -7.695322202288962e-01
+"time" 2.857142857142857e-06
+"PORT0:p" 8.330698890275916e-05
+"vout" 1.691067033223027e-01
+"vin" 4.165349445137776e-03
+END

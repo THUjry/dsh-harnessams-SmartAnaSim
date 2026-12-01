@@ -1,0 +1,137 @@
+HEADER
+"PSFversion" "1.00"
+"simulator" "spectre"
+"version" "21.1.0.949.isr25"
+"date" "10:35:25 PM, Tue Dec 1, 2026"
+"design" "// RC low-pass DC input sweep -- result_examples/dc (real run)"
+"analysis type" "dc"
+"analysis name" "dc"
+"analysis description" "DC Analysis `dc': vin_dc = (0 -> 1)"
+"xVecSorted" "unsorted"
+"tolerance.relative" 1.000000000000000e-03
+"reltol" 1.000000000000000e-03
+"abstol(V)" 1.000000000000000e-06
+"abstol(I)" 1.000000000000000e-12
+"temp" 2.700000000000000e+01
+"tnom" 2.700000000000000e+01
+"tempeffects" "all"
+"gmindc" 1.000000000000000e-12
+TYPE
+"sweep" FLOAT DOUBLE PROP(
+"key" "sweep"
+)
+"LogicV" FLOAT DOUBLE PROP(
+"key" "node"
+)
+"V" FLOAT DOUBLE PROP(
+"units" "V"
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"I" FLOAT DOUBLE PROP(
+"units" "A"
+"key" "branch"
+"tolerance" 1.000000000000000e-12
+)
+"MMF" FLOAT DOUBLE PROP(
+"units" "A*turn"
+"key" "node"
+"tolerance" 1.000000000000000e-12
+)
+"Wb" FLOAT DOUBLE PROP(
+"units" "Wb"
+"key" "node"
+"tolerance" 1.000000000000000e-09
+)
+"Temp" FLOAT DOUBLE PROP(
+"units" "C"
+"key" "node"
+"tolerance" 1.000000000000000e-04
+)
+"Pwr" FLOAT DOUBLE PROP(
+"units" "W"
+"key" "node"
+"tolerance" 1.000000000000000e-09
+)
+"U" FLOAT DOUBLE PROP(
+"units" ""
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"V/Sec" FLOAT DOUBLE PROP(
+"units" "V/s"
+"key" "node"
+"tolerance" 9.999999999999999e-05
+)
+"I/Sec" FLOAT DOUBLE PROP(
+"units" "A/s"
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"1/Sec" FLOAT DOUBLE PROP(
+"units" "1/s"
+"key" "node"
+"tolerance" 9.999999999999999e-05
+)
+"HOD" FLOAT DOUBLE PROP(
+"units" ""
+"key" "node"
+"tolerance" 1.000000000000000e-02
+)
+"Q" FLOAT DOUBLE PROP(
+"units" "Coul"
+"key" "node"
+"tolerance" 1.000000000000000e-15
+)
+SWEEP
+"vin_dc" "sweep" PROP(
+"sweep_direction" 0
+"plot" 0
+"grid" 1
+)
+TRACE
+"vout" "V"
+VALUE
+"vin_dc" 0.000000000000000e+00
+"vout" 0.000000000000000e+00
+"vin_dc" 5.000000000000000e-02
+"vout" 5.000000000000000e-02
+"vin_dc" 1.000000000000000e-01
+"vout" 1.000000000000000e-01
+"vin_dc" 1.500000000000000e-01
+"vout" 1.500000000000000e-01
+"vin_dc" 2.000000000000000e-01
+"vout" 2.000000000000000e-01
+"vin_dc" 2.500000000000000e-01
+"vout" 2.500000000000000e-01
+"vin_dc" 3.000000000000000e-01
+"vout" 3.000000000000000e-01
+"vin_dc" 3.500000000000000e-01
+"vout" 3.500000000000000e-01
+"vin_dc" 4.000000000000000e-01
+"vout" 4.000000000000000e-01
+"vin_dc" 4.500000000000000e-01
+"vout" 4.500000000000000e-01
+"vin_dc" 4.999999999999999e-01
+"vout" 4.999999999999999e-01
+"vin_dc" 5.499999999999999e-01
+"vout" 5.499999999999999e-01
+"vin_dc" 6.000000000000000e-01
+"vout" 6.000000000000000e-01
+"vin_dc" 6.500000000000000e-01
+"vout" 6.500000000000000e-01
+"vin_dc" 7.000000000000001e-01
+"vout" 7.000000000000001e-01
+"vin_dc" 7.500000000000001e-01
+"vout" 7.500000000000001e-01
+"vin_dc" 8.000000000000002e-01
+"vout" 8.000000000000002e-01
+"vin_dc" 8.500000000000002e-01
+"vout" 8.500000000000002e-01
+"vin_dc" 9.000000000000002e-01
+"vout" 9.000000000000002e-01
+"vin_dc" 9.500000000000003e-01
+"vout" 9.500000000000003e-01
+"vin_dc" 1.000000000000000e+00
+"vout" 1.000000000000000e+00
+END

@@ -1,0 +1,17 @@
+// RC envelope detector, PSS input-frequency sweep -- result_examples/pss (real run)
+// PORT0 10 dBm sine drive -> D1 ideal diode -> RC low-pass (tau = 1 us). sweeppss
+// sweeps fin over 10 points spanning the 3 dB corner (fc = 1/(2*pi*r_val*c_val)
+// ~ 159 kHz sits between the 150 kHz and 200 kHz grid points); diode conduction
+// puts real harmonics in the fd files and one steady-state period per point in td.
+simulator lang=spectre
+simulatorOptions options temp=27 tnom=27
+parameters fin=50k pin=10 r_val=1k c_val=1n
+PORT0 (vin 0) port r=50 type=sine freq=fin dbm=pin fundname="fin"
+model dmod diode is=10f rs=100
+D1 (vin vout) dmod
+R1 (vout 0) resistor r=r_val
+C1 (vout 0) capacitor c=c_val
+save vin vout PORT0:p
+sweeppss sweep param=fin start=50k stop=500k step=50k {
+  pss pss flexbalance=yes oversamplefactor=1 fund=fin harms=7 errpreset=moderate tstab=0 annotate=status
+}

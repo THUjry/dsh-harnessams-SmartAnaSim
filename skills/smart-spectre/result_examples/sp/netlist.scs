@@ -1,0 +1,10 @@
+// RC low-pass two-port S-parameters -- result_examples/sp (real run)
+// 50-ohm ports both sides; S21(low f) ~ 50/(50+1000), S11(low f) ~ 1000/1100.
+simulator lang=spectre
+simulatorOptions options temp=27 tnom=27
+parameters r_val=1k c_val=1n
+PORT0 (vin 0) port r=50 type=sine
+PORT1 (vout 0) port r=50 type=dc
+R1 (vin vout) resistor r=r_val
+C1 (vout 0) capacitor c=c_val
+sp sp ports=[PORT0 PORT1] start=1k stop=100M dec=20

@@ -1,0 +1,125 @@
+HEADER
+"PSFversion" "1.00"
+"simulator" "spectre"
+"version" "21.1.0.949.isr25"
+"date" "10:54:20 PM, Tue Dec 1, 2026"
+"design" "// RC envelope detector, PSS input-frequency sweep -- result_examples/pss (real run)"
+"analysis type" "fd.pss"
+"analysis name" "sweeppss-006_pss"
+"analysis description" "Periodic Steady-State Analysis `sweeppss-006_pss': largefund = 350 kHz"
+"xVecSorted" "ascending"
+"tolerance.relative" 1.000000000000000e-03
+"fundamental" 3.500000000000000e+05
+"harms" 7
+"PORT0:r" 5.000000000000000e+01
+"PORT0:num" 1
+"PORT0:units" "Ohm"
+TYPE
+"sweep" FLOAT DOUBLE PROP(
+"key" "sweep"
+)
+"V" COMPLEX DOUBLE PROP(
+"units" "V"
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"I" COMPLEX DOUBLE PROP(
+"units" "A"
+"key" "branch"
+"tolerance" 1.000000000000000e-12
+)
+"MMF" COMPLEX DOUBLE PROP(
+"units" "A*turn"
+"key" "node"
+"tolerance" 1.000000000000000e-12
+)
+"Wb" COMPLEX DOUBLE PROP(
+"units" "Wb"
+"key" "node"
+"tolerance" 1.000000000000000e-09
+)
+"Temp" COMPLEX DOUBLE PROP(
+"units" "C"
+"key" "node"
+"tolerance" 1.000000000000000e-04
+)
+"Pwr" COMPLEX DOUBLE PROP(
+"units" "W"
+"key" "node"
+"tolerance" 1.000000000000000e-09
+)
+"U" COMPLEX DOUBLE PROP(
+"units" ""
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"V/Sec" COMPLEX DOUBLE PROP(
+"units" "V/s"
+"key" "node"
+"tolerance" 9.999999999999999e-05
+)
+"I/Sec" COMPLEX DOUBLE PROP(
+"units" "A/s"
+"key" "node"
+"tolerance" 1.000000000000000e-06
+)
+"1/Sec" COMPLEX DOUBLE PROP(
+"units" "1/s"
+"key" "node"
+"tolerance" 9.999999999999999e-05
+)
+"HOD" COMPLEX DOUBLE PROP(
+"units" ""
+"key" "node"
+"tolerance" 1.000000000000000e-02
+)
+"Q" COMPLEX DOUBLE PROP(
+"units" "Coul"
+"key" "node"
+"tolerance" 1.000000000000000e-15
+)
+SWEEP
+"freq" "sweep" PROP(
+"sweep_direction" 0
+"units" "Hz"
+"plot" 0
+"grid" 1
+)
+TRACE
+"PORT0:p" "I"
+"vout" "V"
+"vin" "V"
+VALUE
+"freq" 0.000000000000000e+00
+"PORT0:p" (-5.182381309987971e-04 0.000000000000000e+00)
+"vout" (5.182381309987978e-01 0.000000000000000e+00)
+"vin" (-2.591190654993989e-02 0.000000000000000e+00)
+"freq" 3.500000000000000e+05
+"PORT0:p" (-3.518720340142148e-04 8.934667331622614e-04)
+"vout" (-2.763767264422553e-01 -2.856825485960666e-01)
+"vin" (-1.759360170071074e-02 -1.955326663341886e+00)
+"freq" 7.000000000000000e+05
+"PORT0:p" (5.429960353499507e-04 5.261173238818466e-04)
+"vout" (-1.404306498769801e-01 9.152895578120886e-02)
+"vin" (2.714980176749743e-02 2.630586619409224e-02)
+"freq" 1.050000000000000e+06
+"PORT0:p" (4.584986917004435e-04 -1.663755988000668e-04)
+"vout" (1.435461215614100e-02 7.167327434779000e-02)
+"vin" (2.292493458502208e-02 -8.318779940003303e-03)
+"freq" 1.400000000000000e+06
+"PORT0:p" (7.102035864541593e-05 -2.268294479129908e-04)
+"vout" (2.455131573694875e-02 1.086478840320109e-02)
+"vin" (3.551017932270686e-03 -1.134147239564978e-02)
+"freq" 1.750000000000000e+06
+"PORT0:p" (1.655766302978511e-05 -1.114265649880904e-04)
+"vout" (9.914807704253716e-03 2.407556749197416e-03)
+"vin" (8.278831514891156e-04 -5.571328249404682e-03)
+"freq" 2.100000000000000e+06
+"PORT0:p" (-1.247145470341526e-05 -1.457139100645263e-04)
+"vout" (1.105153115377808e-02 -1.076132955799712e-04)
+"vin" (-6.235727351705670e-04 -7.285695503226586e-03)
+"freq" 2.450000000000000e+06
+"PORT0:p" (-1.231841401064090e-04 -1.126331009882856e-04)
+"vout" (7.803681891618655e-03 -7.495252919851946e-03)
+"vin" (-6.159207005320340e-03 -5.631655049414131e-03)
+END
