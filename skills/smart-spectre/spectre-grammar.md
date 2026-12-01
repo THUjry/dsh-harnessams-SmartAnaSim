@@ -100,6 +100,7 @@ sweeppss sweep param=pin start=-20 stop=30 step=1 {
 
 - **The `pss` knobs**: `fund=fin` (fundamental, tracks the swept `fin`), `harms=10` (harmonics kept), `errpreset=moderate` (accuracy preset), `tstab=0` (transient stabilization runs before PSS starts), `flexbalance=yes` and `oversamplefactor=1` (sampling/balance robustness), `annotate=status` (progress printed to the log — with a plain `pss` this is the only usable progress signal).
 - The `sweeppss` wrapper sweeps `param=pin` over **-20..+30 dBm** so high-linearity cells (IP1dB > 20 dBm) are fully characterized, not just reported as a lower bound; `fin` takes one point per target frequency (e.g. `["5G","10G","20G","30G"]`).
+- `sweeppss` may sweep any parameter — `sweep param=fin` wrapping `pss fund=fin` is the frequency-sweep form (still ONE sweep layer); a real-run example lives in this skill's `result_examples/pss`.
 
 **Pitfalls (both required together):**
 

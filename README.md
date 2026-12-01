@@ -89,11 +89,13 @@ Every functional area maps to its test files (file-level; the suites run with ba
 | Functional area | Tests |
 |---|---|
 | Plugin entry: 7-tool registration, JSON-Schema compilation, family toggles, deferred snp loading/activation/inheritance | `tests/entry.test.mjs` |
+| Model tool-definition token budget (per-tool cap over name/description/parameters) | `tests/toolbudget.test.mjs` |
 | `spectre_pre_check` engine (five families: format/sweep/value/reserved/identifiers, check-params chain, session resolution) | `tests/precheck.test.mjs` |
 | `snp_guide` / `snp_read` / `snp_extract` tool faces + numeric suites | `tests/snp.test.mjs` (mounting `tests/snp_common_test.py`, `tests/snp_extract_test.py`) |
 | `gen_vsch_import` / `gen_vsch_export` scheme contracts | `tests/vsch.test.mjs` |
 | `post_check` tool face + collect-all diagnostics | `tests/post.test.mjs` (mounting `tests/post_check_test.py`) |
 | Python self-test mounts (worker, psf parse, netlist checks) + sessionEnv identity | `tests/spectre.test.mjs` (mounting `tests/spectre_worker_test.py`, `tests/psf_parse_test.py`, `tests/spectre_checks_test.py`) |
+| `result_examples` physics-anchor self-test (27 anchors over the five per-analysis parsers) | `tests/result_example_test.mjs` (mounting `tests/result_example_test.py`) |
 | Shipped-script census + family filename prefix convention | `tests/pipeline.test.mjs` |
 | Subagent identity walk + byte-identity mirror guard | `tests/subagent.test.mjs` (the policy file is shared verbatim with the HarnessAMS repo) |
 
