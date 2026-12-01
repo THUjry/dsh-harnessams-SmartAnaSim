@@ -1,23 +1,24 @@
 ---
 name: smart-spectre
 description: >
-  How to run Spectre simulations from the pure command line and how to sweep
-  parameters — the spectre-cli page (direct runs, the write/pre-check layer,
-  the sweep worker and sweep_config schema, the psf analysis scripts, cascade
-  assembly) plus the spectre-grammar page for netlist syntax and per-analysis
-  particularities (AC, sp with paramtype=yz, swept PSS), and two Virtuoso
-  round-trip pages. Trigger on spectre netlist format, sweep configuration, or
-  command-line simulation.
+  Pure command-line Spectre runs and parameter sweeps — the spectre-cli page
+  (direct runs, the write/pre-check layer, the sweep worker and sweep_config
+  schema, psf analysis, cascade assembly), the spectre-grammar page for
+  netlist syntax and per-analysis particularities (AC, sp with
+  paramtype=yz, PSS and HB), two Virtuoso round-trip pages, plus a
+  pcell-cdf-call page for headless PDK CDF callbacks. Trigger on spectre
+  netlist format, sweeps, command-line simulation, or PDK CDF parameters.
 ---
 
 # smart-spectre — pure command-line Spectre simulation & parameter sweeps
 
-This package is a pure tool set, usable on its own: `spectre_pre_check` validates hand-written run directories, the `snp_*` tools read S-parameters, `post_check` diagnoses run-directory data integrity on demand (when results look wrong, not as routine pipeline), and the sweep worker plus the analysis scripts under `scripts/` (a sibling of this skill's directory — resolve `../scripts/...` against this skill's base directory) run directly with plain `python`. The skill's scope is the command-line side: **how to run simulations without a GUI and how to sweep parameters**. Two content pages carry it, plus the Virtuoso round-trip pair:
+This package is a pure tool set, usable on its own: `spectre_pre_check` validates hand-written run directories, the `snp_*` tools read S-parameters, `post_check` diagnoses run-directory data integrity on demand (when results look wrong, not as routine pipeline), and the sweep worker plus the analysis scripts under `scripts/` (a sibling of this skill's directory — resolve `../scripts/...` against this skill's base directory) run directly with plain `python`. This skill's own `scripts/` subfolder ships the copyable reference and example scripts the pages name: CDF callback invocation under `scripts/cdf/`, an example run directory under `scripts/sweep/`, and load-pull / cascade templates under `scripts/loadpull/` and `scripts/cascade/`. The skill's scope is the command-line side: **how to run simulations without a GUI and how to sweep parameters**. Two content pages carry it, plus the Virtuoso round-trip pair and the headless CDF-call page:
 
-- `spectre-cli.md` — the operational entry page: running spectre headlessly, the write layer (hand-written run directories and the `spectre_pre_check` contract — netlist format rules, SI-suffix values, the temperature default), the run-directory contract, the sweep worker CLI and the full sweep_config.json schema, the psf analysis script, the post_check diagnostics, and the netlist-level cascade assembly (the `snp_*` tools carry their own descriptions and are out of scope)
-- `spectre-grammar.md` — spectre syntax essentials with a section per analysis type: `@@PARAM@@` template rules, the Spectre-vs-SPICE rules, reserved words and name forms, and units, the instance-multiplier `m` tiered semantics (rejected by default, `// m-release`), AC excitation, S-parameter `paramtype=yz` matrix output and result organization, the swept-PSS configuration and its pitfalls
+- `spectre-cli.md` — the operational entry page: running spectre headlessly, the write layer (hand-written run directories and the `spectre_pre_check` contract — netlist format rules, SI-suffix values, the temperature default), the run-directory contract, the sweep worker CLI and the full sweep_config.json schema, the psf analysis script, the post_check diagnostics, the load-pull (`lphb`) recipes, and the netlist-level cascade assembly (the `snp_*` tools carry their own descriptions and are out of scope)
+- `spectre-grammar.md` — spectre syntax essentials with a section per analysis type: `@@PARAM@@` template rules, the Spectre-vs-SPICE rules, reserved words and name forms, and units, the instance-multiplier `m` tiered semantics (rejected by default, `// m-release`), AC excitation, S-parameter `paramtype=yz` matrix output and result organization, the PSS and HB sections, and the Port usage chapter (large signal, small signal, PAC)
 - `virtuoso-import.md` — netlist -> OA: the round-trip charter and tool surface, spiceIn recipes (devmap six constructs, termOrder, place_only ladder), symbol + `<cell>_tb` generation, the CDF parameter-writeback five-step, F2 re-import
 - `virtuoso-export.md` — .oa -> netlist: si / ocean / cdlOut / plain-SKILL routes, the tune-writeback-diff round trip, ocean batching with per-run CDS.log isolation
+- `pcell-cdf-call.md` — headless PCell CDF callback invocation: the dbAccess -> ocean -> virtuoso entry ladder with its capability boundary, the Base-CDF route (no instance, no GUI), the reference scripts in this skill's `scripts/cdf/`, the artError stub, and the formula-fill vs LUT flow
 
 ## Virtuoso schematic round-trip (pointer)
 

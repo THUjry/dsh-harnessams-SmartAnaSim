@@ -38,7 +38,11 @@ ac ac start=1k stop=100M dec=50
 }
 ```
 
+The same pair ships ready to copy in this skill's `scripts/sweep/` folder (`template.scs`, `sweep_config.json`, and a `run.sh` that chains the sweep worker and the psf parser over a scratch run dir).
+
 The `@@P@@` markers live on the `parameters` statement — plus `include` statements, where the path string or the `section=` value may carry one (`include "corner_@@corner@@.scs"`, `include "sky130.scs" section=@@corner@@` — the sweep swaps the included file per point: dspf extracts, corner sections); the sole other exemption is `@@temperature@@` on a simulatorOptions line, and the circuit references parameters by name. The worker substitutes the per-point values into the parameters line, so the circuit body stays valid Spectre for every point of the sweep. Numbers are plain decimals or SI-suffixed (`1k`, `56f`, `100M`) — no scientific notation anywhere in the netlist — and ideal R/C/L value positions take a literal or a bare parameter name (never an expression: reference `c=cpf` and put the scale in suffixed sweep values like `"56f"`); `nf` warns at or above the check-params `nf_warn` threshold (default 50), and `m` is rejected outright unless each `m=` line carries a `// m-release` comment (the m-semantics section of `spectre-grammar.md` explains the tiered scaling behind it). When the sweep config omits `temperature`, the worker fills the default 27 degC (the pre-check warns; the run never fails on a missing temperature). Name discipline and template size complete the gate set: reserved words on name slots (the merged official tables — keywords, constants, math functions, reserved parameters, analogmodel, known analysis/primitive names) and non-identifier name forms are errors (net names may be integers or bang-sufficed `vdd!`; the backslash escape is banned outright), and a template above 10 KB warns while one above 100 KB is rejected outright — large circuit definitions belong in their own included files. The reserved-words and m-semantics sections of `spectre-grammar.md` carry the details.
+
+Device-value sourcing: parameters a Virtuoso property form auto-computes (diffusion areas and perimeters, sa/sb/sd, the WPE terms sca/scb/scc on kits that model them) come from the kit's CDF callbacks — invoke them headlessly per `pcell-cdf-call.md` (reference scripts in this skill's `scripts/cdf/`).
 
 `spectre_pre_check {run_dir}` validates a hand-written directory (pure JS — nothing executes, nothing is written): language format, sweep-parameter presence, and the value gates; the concrete rules are the syntax section of `spectre-grammar.md`. A managed sweep flow (the top-level HarnessAMS suite) runs the same check automatically before staging anything and fails with the findings — its submit call carries a review-then-waive escape for consciously accepted quirks, so a separate pre-run before submitting is a re-run of the same check, not a pipeline step. Check parameters resolve per session: built-in defaults <- the project's optional `.harnessams/check_params.json` <- the calling session's optional confirmed table (`.harnessams/sessions.json`); absent stores fail open.
 
@@ -120,6 +124,8 @@ lphb loadpull inst=PORT1 rho=amp rhostart=0.1 rhostop=0.9 rholin=15 phi=phi phis
 }
 ```
 
+The lphb block above ships ready to copy as this skill's `scripts/loadpull/template.scs`.
+
 The grid: rho = `rhostart`..`rhostop` in `rholin` intervals (`rholin+1` points) × phi = `phistart`..`phistop` step `phistep`, over the reference impedance `z0`; grid point (rho, phi) is the load `Z = z0*(1+G)/(1-G)` with G = `rho*e^(j*phi)` — the plane the HA `smith-chart` skill's rings live on.
 
 ### Output — one sweep point, per-slot `fd.pss_hb` files, the grid CSV
@@ -162,6 +168,8 @@ Take the cell's flat template netlist and:
 - **Drop** the testbench: `PORT0`, `PORT1`, `V1`/`V2`/`V3` (sources), `simulatorOptions`, `sp`/`sweeppss`, `modelParameter`/`element`/`save*` lines.
 - **Replace each `@@param@@` placeholder with its literal best-point value** — no `parameters` line inside the subckt, no device-value variables.
 - Ports are `AVSS IN OUT SW`, plus `SWB` iff the cell drives a complementary gate (SimpleT cells have no `SWB`).
+
+PDK-device literals that the schematic side computes through CDF callbacks (sca/scb/scc, as/ad) are sourced headlessly per `pcell-cdf-call.md`; the assembled shape below ships as this skill's `scripts/cascade/template.scs`.
 
 ```
 subckt <Name> AVSS IN OUT SW [SWB]

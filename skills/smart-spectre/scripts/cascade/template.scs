@@ -1,0 +1,28 @@
+// Cascade template -- the assembled shape from the Cascade netlist assembly
+// chapter of spectre-cli.md, ready to copy. Replace each subckt body with the
+// cell's device instances at literal best-point values (no parameters line
+// inside the subckt); copy the model include block unchanged from the cell
+// templates; SWB pins exist only on cells that drive a complementary gate.
+// The control-word convention: point index = binary value of the control
+// word, parameters dict ordered from the last cell to the first.
+
+subckt <Cell1> AVSS IN OUT SW
+    <device instances with literal values>
+ends <Cell1>
+
+subckt <Cell2> AVSS IN OUT SW
+    <device instances with literal values>
+ends <Cell2>
+
+I1 (AVSS IN     INTER1 SW1) <Cell1>
+I2 (AVSS INTER1 OUT    SW2) <Cell2>
+
+PORT0 (IN  AVSS) port r=50 type=sine
+PORT1 (OUT AVSS) port r=50 type=dc
+V1 (AVSS 0) vsource dc=0
+VSW1 (SW1 AVSS) vsource dc=VDD*SW1
+VSW2 (SW2 AVSS) vsource dc=VDD*SW2
+
+parameters temperature=<temp> SW2=@@SW2@@ SW1=@@SW1@@
+sp sp ports=[PORT0 PORT1] start=1G stop=40G step=0.1G paramtype=yz
+save OUT AVSS

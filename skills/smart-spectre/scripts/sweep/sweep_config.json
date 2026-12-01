@@ -1,0 +1,8 @@
+{
+  "parameters": { "r_val": ["1k", "2k", "5k"], "c_val": ["1n", "2n", "5n"] },
+  "sweep_mode": "cross_product",
+  "output_format": "psfascii",
+  "netlist_template": "template.scs",
+  "timeout_per_point": 120,
+  "max_parallel": 4
+}

@@ -1,0 +1,8 @@
+// RC low-pass (ideal components, no PDK)
+simulator lang=spectre
+parameters r_val=@@r_val@@ c_val=@@c_val@@
+V1 (vin 0) vsource dc=0 mag=1
+R1 (vin vout) resistor r=r_val
+C1 (vout 0) capacitor c=c_val
+save vout
+ac ac start=1k stop=100M dec=50
