@@ -116,7 +116,7 @@ PORT0 (IN AVSS) port r=123 x=456 type=sine freq=fin dbm=pin fundname="fin"
 ```
 
 - **Complex impedance**: `r=` is the real (resistive) part and `x=` the imaginary (reactive) part; omit `x=` for a purely real termination. Both take literals or parameter references, so a complex termination sweeps like any other netlist parameter (`r=Zs x=Xs` declared on the `parameters` line, or the `r=@@Zs@@` placeholder form in a template).
-- **Swept complex loads (load pull) never touch the port line**: the `lphb loadpull` analysis wraps an `hb` run and sweeps a reflection-coefficient grid at a chosen port — `lphb loadpull inst=PORT1 rho=amp rhostart=0.1 rhostop=0.9 rholin=15 phi=phi phistart=0 phistop=350 phistep=10 z0=50 { hb hb ... }` — the magnitude and phase of Gamma over the reference impedance `z0`; a grid point converts back to a load impedance with `Z = z0*(1+G)/(1-G)` (G = `rho*e^(j*phi)`) for Smith-chart work.
+- **Swept complex loads (load pull) never touch the port line**: the `lphb loadpull` analysis wraps an `hb` run and sweeps a reflection-coefficient grid at a chosen port — `lphb loadpull inst=PORT1 rho=amp rhostart=0.1 rhostop=0.9 rholin=15 phi=phi phistart=0 phistop=350 phistep=10 z0=50 { hb hb ... }` — the magnitude and phase of Gamma over the reference impedance `z0`; a grid point converts back to a load impedance with `Z = z0*(1+G)/(1-G)` (G = `rho*e^(j*phi)`) for Smith-chart work (the output side — the per-point result files and the grid-CSV extraction — is the Load-pull results section below).
 
 ### Large signal — dc and sine
 
@@ -133,3 +133,14 @@ The small-signal parameters ride the port line regardless of its `type` — the 
 ### PAC — PSS auxiliary
 
 - **`pac` (periodic AC)**: small-signal analysis around the periodic (HB/PSS) operating point computed by the Swept PSS recipes above — an auxiliary ride-on analysis; the drive rides `pacmag=`/`pacphase=` on the port line. The `pac` statement shape is not covered in this page yet — add it from a real netlist when a workload needs it.
+
+### Load-pull results — the per-point `fd.pss_hb` files and the grid CSV
+
+The output side of `lphb loadpull`: each (rho, phi) grid point leaves its own psfascii harmonic-result file — `lphbrho-XXX_lphbphi-YYY_hb.fd.pss_hb` (XXX = rho index, YYY = phi index) — never a single consolidated result, so the load-pull grid CSV is a per-file walk (the suite's `smith-chart` skill consumes that CSV as its `--loadpull` input and never touches these raw files):
+
+- **Fundamental Pout per point**: the file header carries `"fundamental"` (Hz) and `"PORT1:r"`; inside the VALUE section the `"freq"` key nearest that fundamental holds the phasors. `Pout = 0.5*Re(V_OUT * conj(I_PORT1))` in W -> dBm, with the psf node names `OUT` (the output node voltage) and `PORT1:p` (the port current). The VI product is load-impedance independent; `|V|^2/(2*Rport)` against `"PORT1:r"` is the cross-check.
+- **Grid axes come from the netlist, never hardcoded**: rho = `rhostart`..`rhostop` over `rholin+1` points (`rholin` counts intervals), phi = `phistart`..`phistop` step `phistep` — read them off the `lphb` line (join its `\` and `+` continuation lines first).
+- **The grid CSV contract**: header row = the rho values, first column = phi in degrees, cells = the swept scalar (e.g. Pout in dBm) with empty cells for missing points — a regular full-circle polar grid.
+- **S22 for the conjugate-match cross-check** comes from the same run's `sp` analysis as a single processed complex value (the `smith-chart` skill takes `--s22 "re,im"`, never a raw file).
+
+Plain-python psfascii parsing helpers: the analysis-scripts section of `spectre-cli.md` (`spectre/spectre_psf_parse.py`).
