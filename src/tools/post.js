@@ -13,15 +13,15 @@ export function postTools(ctx = {}) {
     {
       name: 'post_check',
       description: 'Diagnose simulation-output data integrity on demand — call it when sweep results look '
-        + 'wrong, empty or incomplete, NOT as part of the routine pipeline. Takes a sweep run directory '
-        + '(work_dir holding NN/ point dirs + sweep_progress.json) or a single point raw directory '
-        + '(raw_dir). It scans every point (bad points are reported, never skipped) and returns a '
-        + 'classified, aggregated issue report: coverage vs sweep_progress, per-point statuses, parse '
-        + 'errors, missing/non-finite signal values, non-monotonic axes, parser-dropped VALUE lines '
-        + '(STRUCT data) and errlog tails. Zero file artifacts; the report rides in the tool result.',
+        + 'wrong, empty or incomplete, NOT as part of the routine pipeline. Input: work_dir (a sweep '
+        + 'run dir with NN/ point dirs + sweep_progress.json) or raw_dir (one point\'s raw dir). It '
+        + 'scans every point (bad points are reported, never skipped) and returns a classified issue '
+        + 'report: coverage, per-point statuses, parse errors, missing/non-finite values, '
+        + 'non-monotonic axes, parser-dropped VALUE lines (STRUCT data), errlog tails. Zero file '
+        + 'artifacts.',
       parameters: {
-        work_dir: { type: 'string', description: 'Sweep run directory holding NN point dirs + sweep_progress.json' },
-        raw_dir: { type: 'string', description: "One point's raw output directory (netlist.scs.raw) for single-point diagnosis" },
+        work_dir: { type: 'string', description: 'Sweep run dir (NN/ + sweep_progress.json)' },
+        raw_dir: { type: 'string', description: "One point's raw dir" },
       },
       async execute(args, exec) {
         const argv = []

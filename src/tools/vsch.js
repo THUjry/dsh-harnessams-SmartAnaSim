@@ -498,23 +498,21 @@ export function vschTools() {
   return [
     {
       name: 'gen_vsch_import',
-      description: 'Assemble Virtuoso netlist-import text (netlist -> OA schematic) — '
-        + 'ready-to-run text blocks only, nothing is executed and no files are written. '
-        + 'Schemes: param (spiceIn -param parameter file; +PLACE_ONLY label connectivity '
-        + 'by default), cli (standalone spiceIn flags, full place and route, '
-        + 'battle-tested), plain_skill (self-contained Cadence SKILL text: conn2Sch + '
-        + 'symbol + <cell>_tb, CIW-pasteable). Recipes, pitfalls and the contract '
-        + 'shared by both gen_vsch_* tools: the smart-spectre page virtuoso-import.md.',
+      description: 'Assemble Virtuoso netlist-import text (netlist -> OA schematic) — ready-to-run text '
+        + 'blocks only, nothing is executed and no files are written. Schemes: param (spiceIn '
+        + 'parameter file, label connectivity), cli (standalone spiceIn flags, full place and '
+        + 'route), plain_skill (CIW-pasteable SKILL text). Recipes, pitfalls and the gen_vsch_* '
+        + 'shared contract: the smart-spectre page virtuoso-import.md.',
       parameters: {
-        netlist_file: { type: 'string', required: true, description: 'Netlist file to import (.scs / .spf / .dspf)' },
-        scheme: { type: 'string', description: 'Assemble one scheme only: param | cli | plain_skill (default: all three, ordered)', enum: ['param', 'cli', 'plain_skill'] },
-        output_lib: { type: 'string', description: 'Target OA library name' },
-        language: { type: 'string', description: 'Netlist language flavor (default Spectre)' },
-        reflib_list: { type: 'string', description: 'Space-separated reference library list for cds.lib resolution' },
-        devmap_file: { type: 'string', description: 'Device-map file (devSelect/addProp/termOrder...) when devices need mapping' },
-        place_mode: { type: 'string', description: 'place_only (default: label connectivity) | full (place and route, wires drawn)' },
-        gen_symbol_tb: { type: 'boolean', description: 'Include symbol + <cell>_tb generation in the plain_skill scheme (default true)' },
-        tb_name: { type: 'string', description: 'Testbench cell name (default <cell>_tb)' },
+        netlist_file: { type: 'string', required: true, description: 'Netlist file (.scs / .spf / .dspf)' },
+        scheme: { type: 'string', description: 'One scheme (default: all three, ordered)', enum: ['param', 'cli', 'plain_skill'] },
+        output_lib: { type: 'string', description: 'Target OA library' },
+        language: { type: 'string', description: 'Netlist flavor' },
+        reflib_list: { type: 'string', description: 'cds.lib reference libraries' },
+        devmap_file: { type: 'string', description: 'Device-map file' },
+        place_mode: { type: 'string', description: 'place_only (default) | full' },
+        gen_symbol_tb: { type: 'boolean', description: 'Symbol + <cell>_tb (default true)' },
+        tb_name: { type: 'string', description: '<cell>_tb name override' },
       },
       async execute(args) {
         return assemble('import', args.scheme, IMPORT_SCHEMES, ['param', 'cli', 'plain_skill'], args)
@@ -522,27 +520,24 @@ export function vschTools() {
     },
     {
       name: 'gen_vsch_export',
-      description: 'Assemble Virtuoso schematic-export text (.oa -> Spectre netlist) — '
-        + 'ready-to-run text blocks only, nothing is executed and no files are written. '
-        + 'Schemes: si (si -batch -command nl, needs a one-time CIW-minted si.env), '
-        + 'ocean (headless ocean with per-run CDS.log isolation, no si.env), cdlout '
-        + '(CDL/LVS vocabulary via si -command netlist with a hand-built auCdl si.env), '
-        + 'plain_skill (OCEAN/SKILL text to paste into an open CIW — zero startup). '
-        + 'Recipes, pitfalls and the contract shared by both gen_vsch_* tools: the '
-        + 'smart-spectre page virtuoso-export.md.',
+      description: 'Assemble Virtuoso schematic-export text (.oa -> Spectre netlist) — ready-to-run text '
+        + 'blocks only, nothing is executed and no files are written. Schemes: si (si -batch, needs '
+        + 'a CIW-minted si.env), ocean (headless, no si.env), cdlout (CDL/LVS via a hand-built '
+        + 'auCdl si.env), plain_skill (CIW-pasteable, zero startup). Recipes, pitfalls and the '
+        + 'gen_vsch_* shared contract: the smart-spectre page virtuoso-export.md.',
       parameters: {
-        lib: { type: 'string', required: true, description: 'OA library of the cell to export' },
+        lib: { type: 'string', required: true, description: 'OA library' },
         cell: { type: 'string', required: true, description: 'Cell to export' },
-        scheme: { type: 'string', description: 'Assemble one scheme only: si | ocean | cdlout | plain_skill (default: all four, ordered)', enum: ['si', 'ocean', 'cdlout', 'plain_skill'] },
+        scheme: { type: 'string', description: 'One scheme (default: all four, ordered)', enum: ['si', 'ocean', 'cdlout', 'plain_skill'] },
         view: { type: 'string', description: 'Source view (default schematic)' },
-        run_dir: { type: 'string', description: 'Run/output directory for the export artifacts' },
-        si_env: { type: 'string', description: 'Path to a minted si.env (si scheme; mint block included when absent)' },
+        run_dir: { type: 'string', description: 'Output dir for artifacts' },
+        si_env: { type: 'string', description: 'si.env path (mint block if absent)' },
         model_includes: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Include entries as "<models.scs> <section>" strings — rendered as modelFile lines (ocean / plain_skill schemes)',
+          description: '"<file> <section>" strings -> modelFile lines',
         },
-        deck_mode: { type: 'boolean', description: 'Intent flag: true = building toward a runnable deck (modelFile lines expected), false/absent = circuit-only, diff-grade' },
+        deck_mode: { type: 'boolean', description: 'true = deck intent (modelFile lines), false = circuit-only' },
       },
       async execute(args) {
         return assemble('export', args.scheme, EXPORT_SCHEMES, ['si', 'ocean', 'cdlout', 'plain_skill'], args)

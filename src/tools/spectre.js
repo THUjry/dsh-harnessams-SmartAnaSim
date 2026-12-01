@@ -27,33 +27,16 @@ export function spectreTools(ctx = {}) {
   return [
     {
       name: 'spectre_pre_check',
-      description: 'Validate a hand-written Spectre run directory (template*.scs + sweep_config.json): '
-        + 'language format (simulator lang=spectre declared, no SPICE-only directives, LF/ASCII '
-        + 'text, no scientific notation — SI suffixes only, @@P@@ placeholders on the parameters '
-        + 'statement — the circuit references parameters by name — and on include statements, '
-        + 'where the path or the section= value may sweep), sweep-parameter '
-        + 'presence (every swept parameter needs its @@P@@ placeholder, every placeholder needs '
-        + 'its config entry; an undeclared @@temperature@@ stays a warning — the worker fills '
-        + '27 degC), and the value gates from the workspace check-parameter chain (ideal R/C/L '
-        + 'ranges on literals and parameter names — expressions at R/C/L value positions are '
-        + 'rejected; nf range with a warning threshold above it (nf_warn, default 50), m '
-        + 'rejected by default — a // m-release comment on the m= line releases it, then the '
-        + 'range gate applies; u/n geometry suffixes; plus the name gates (reserved words '
-        + 'from the merged official tables — keywords, constants, math functions, reserved '
-        + 'parameters, analysis and primitive names — are errors on name slots; names must '
-        + 'be C identifiers, integer and bang forms allowed on net names only, the '
-        + 'backslash escape banned) and the template size gates (warning above 10 KB, '
-        + 'reject above 100 KB); project check_params.json '
-        + 'plus the calling session\'s confirmed table). sweep_config.json shape: parameters is '
-        + 'a dict of value lists (SI-suffixed strings for swept R/C/L values, plain strings for '
-        + 'include path/section sweeps), plus sweep_mode '
-        + 'and netlist_template. Pure checks — nothing executes. '
-        + 'A managed sweep flow stages run directories only after running this same check '
-        + 'automatically, so a direct call is a re-run of the same check, not a required '
-        + 'pipeline step.',
+      description: 'Validate a hand-written Spectre run directory (template*.scs + sweep_config.json): netlist '
+        + 'grammar, @@P@@ placeholder/sweep-parameter consistency, ideal R/C/L value ranges, nf and m '
+        + 'multiplier gates, reserved-name and identifier rules, template size gates. Check parameters '
+        + 'resolve per session: built-in defaults <- project check_params.json <- the session\'s confirmed '
+        + 'table. Pure checks — nothing executes; a managed sweep flow runs this same check automatically '
+        + 'before staging, so a direct call is a re-run, not a required pipeline step. Full rule set and '
+        + 'the sweep_config.json schema: the smart-spectre skill.',
       parameters: {
-        run_dir: { type: 'string', required: true, description: 'Run directory holding the template and sweep_config.json' },
-        session_id: { type: 'string', description: 'Session whose confirmed check-params table applies (default: the calling session — a delegated subagent resolves to the topmost user-visible session)' },
+        run_dir: { type: 'string', required: true, description: 'Run dir holding template*.scs + sweep_config.json' },
+        session_id: { type: 'string', description: 'Session whose confirmed table applies (default: the calling session)' },
       },
       async execute(args, exec) {
         // The session layer resolves through the caller's identity; a
