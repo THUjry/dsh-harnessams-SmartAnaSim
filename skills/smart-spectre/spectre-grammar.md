@@ -86,7 +86,9 @@ Statement shape (cascade testbench style): `sp sp ports=[PORT0 PORT1] start=1G s
 - Ports are `PORT0 ... port r=50 type=sine` / `PORT1 ... port r=50 type=dc` elements; the `ports=[...]` list fixes the port ordering of the matrices — the full port surface (complex `r=`/`x=` impedance, large/small-signal drive, PAC) lives in the Port usage section below.
 - **Result organization**: the psfascii `sp.sp` holds one frequency vector plus the flattened matrix traces (`s11..sNN` complex curves; with `paramtype=yz` the Y/Z traces join them) — per point `NN/` of a sweep, under `netlist.scs.raw/`. From ten ports up spectre switches the trace NAME to the colon spelling (`s1:12`); the parser accepts both, and the flattened output keys follow the same rule — concatenated while every port index is a single digit, colon once either index needs two digits.
 
-## Swept PSS (`sweeppss` + `pss`, the `template_thorough.scs` variant)
+## PSS and HB
+
+### PSS (`sweeppss` + `pss`, the `template_thorough.scs` variant)
 
 Large-signal periodic steady state with an input-power sweep, used for IP1dB-style characterization. Same subckts and chaining as the cascade testbench (see the cascade section in `spectre-cli.md`), but `parameters ... SW1=0 ... SWn=0 pin=@@pin@@ fin=@@fin@@`; `PORT0 ... type=sine freq=fin dbm=pin`; replace the `sp` analysis with:
 
@@ -104,6 +106,10 @@ sweeppss sweep param=pin start=-20 stop=30 step=1 {
 - **Never write `dbm=@@pin@@` on the PORT0 line.** The placeholder substitutes a literal, freezing the port power so the sweep has no effect. PORT0 must reference the swept parameter as `dbm=pin`.
 - **Never remove `pin` from the `parameters` line.** `sweeppss sweep param=pin` needs `pin` as a defined parameter, or Spectre errors out (SFE-1997). Keep `pin=@@pin@@` in the parameters line (config `pin:[0]`).
 
+### HB
+
+*(Empty for now — the standalone `hb` statement's knobs land here when a workload needs them; `hb` currently appears in this page only inside the `lphb loadpull` block, see the Load-pull chapter of `spectre-cli.md`.)*
+
 ## Port usage — large signal, small signal and PAC on the `port` element
 
 The `port` element carries the whole excitation/termination surface for the `ac`, `sp` and PSS recipes above. Four real-shaped port lines — the sine drive (verbatim from a load-pull testbench netlist), the dc port with a dc value, the full small-signal surface (`ac`/`pac`/`xf` parameters on one line), and the complex-impedance drive:
@@ -116,12 +122,12 @@ PORT0 (IN AVSS) port r=123 x=456 type=sine freq=fin dbm=pin fundname="fin"
 ```
 
 - **Complex impedance**: `r=` is the real (resistive) part and `x=` the imaginary (reactive) part; omit `x=` for a purely real termination. Both take literals or parameter references, so a complex termination sweeps like any other netlist parameter (`r=Zs x=Xs` declared on the `parameters` line, or the `r=@@Zs@@` placeholder form in a template).
-- **Swept complex loads (load pull) never touch the port line**: the `lphb loadpull` analysis wraps an `hb` run and sweeps a reflection-coefficient grid at a chosen port — `lphb loadpull inst=PORT1 rho=amp rhostart=0.1 rhostop=0.9 rholin=15 phi=phi phistart=0 phistop=350 phistep=10 z0=50 { hb hb ... }` — the magnitude and phase of Gamma over the reference impedance `z0`; a grid point converts back to a load impedance with `Z = z0*(1+G)/(1-G)` (G = `rho*e^(j*phi)`) for Smith-chart work (the output side — the per-point result files and the grid-CSV extraction — is the Load-pull results section below).
+- **Load pull**: swept complex loads use the native `lphb loadpull` analysis — the netlist form, the per-slot output layout and the acceleration recipes live in the Load-pull chapter of `spectre-cli.md`.
 
 ### Large signal — dc and sine
 
 - **dc port**: `type=dc` — a termination/bias-only port carries no `fundname` and no `dbm`; use it for the output port of two-port recipes and for reference terminations. `dc=` sets the port's dc value (bias/offset).
-- **Sine drive (the PSS/hb excitation)**: `type=sine` + `dbm=` sets the large-signal power and `fundname="fin"` binds the port to the named fundamental (keep `fund=fin` on the `pss` line pointing at the same name); the frequency rides the parameter (`freq=fin`), so one port line serves every swept frequency point. The two pitfalls in the Swept PSS section above apply unchanged — the port line references the swept parameters, never placeholder literals.
+- **Sine drive (the PSS/hb excitation)**: `type=sine` + `dbm=` sets the large-signal power and `fundname="fin"` binds the port to the named fundamental (keep `fund=fin` on the `pss` line pointing at the same name); the frequency rides the parameter (`freq=fin`), so one port line serves every swept frequency point. The two pitfalls in the PSS section above apply unchanged — the port line references the swept parameters, never placeholder literals.
 
 ### Small signal — ac and xf
 
@@ -132,15 +138,4 @@ The small-signal parameters ride the port line regardless of its `type` — the 
 
 ### PAC — PSS auxiliary
 
-- **`pac` (periodic AC)**: small-signal analysis around the periodic (HB/PSS) operating point computed by the Swept PSS recipes above — an auxiliary ride-on analysis; the drive rides `pacmag=`/`pacphase=` on the port line. The `pac` statement shape is not covered in this page yet — add it from a real netlist when a workload needs it.
-
-### Load-pull results — the per-point `fd.pss_hb` files and the grid CSV
-
-The output side of `lphb loadpull`: each (rho, phi) grid point leaves its own psfascii harmonic-result file — `lphbrho-XXX_lphbphi-YYY_hb.fd.pss_hb` (XXX = rho index, YYY = phi index) — never a single consolidated result, so the load-pull grid CSV is a per-file walk (the suite's `smith-chart` skill consumes that CSV as its `--loadpull` input and never touches these raw files):
-
-- **Fundamental Pout per point**: the file header carries `"fundamental"` (Hz) and `"PORT1:r"`; inside the VALUE section the `"freq"` key nearest that fundamental holds the phasors. `Pout = 0.5*Re(V_OUT * conj(I_PORT1))` in W -> dBm, with the psf node names `OUT` (the output node voltage) and `PORT1:p` (the port current). The VI product is load-impedance independent; `|V|^2/(2*Rport)` against `"PORT1:r"` is the cross-check.
-- **Grid axes come from the netlist, never hardcoded**: rho = `rhostart`..`rhostop` over `rholin+1` points (`rholin` counts intervals), phi = `phistart`..`phistop` step `phistep` — read them off the `lphb` line (join its `\` and `+` continuation lines first).
-- **The grid CSV contract**: header row = the rho values, first column = phi in degrees, cells = the swept scalar (e.g. Pout in dBm) with empty cells for missing points — a regular full-circle polar grid.
-- **S22 for the conjugate-match cross-check** comes from the same run's `sp` analysis as a single processed complex value (the `smith-chart` skill takes `--s22 "re,im"`, never a raw file).
-
-Plain-python psfascii parsing helpers: the analysis-scripts section of `spectre-cli.md` (`spectre/spectre_psf_parse.py`).
+- **`pac` (periodic AC)**: small-signal analysis around the periodic (HB/PSS) operating point computed by the PSS recipes above — an auxiliary ride-on analysis; the drive rides `pacmag=`/`pacphase=` on the port line. The `pac` statement shape is not covered in this page yet — add it from a real netlist when a workload needs it.
