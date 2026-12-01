@@ -76,14 +76,14 @@ Self-checks: `spectre -h <primitive>` for the parameter table; an `m=2`-vs-two-p
 
 ## AC analysis (`ac`)
 
-Small-signal analysis around the DC operating point: `ac ac start=1k stop=100M dec=50` (`dec=N` per decade; `step=` for linear grids). The excitation is the source's small-signal magnitude — spectre `vsource` has **no `ac=` parameter**: set `mag=1` on the source (`V1 (vin 0) vsource dc=0 mag=1`) and read the response as a complex phasor per frequency.
+Small-signal analysis around the DC operating point: `ac ac start=1k stop=100M dec=50` (`dec=N` per decade; `step=` for linear grids). The excitation is the source's small-signal magnitude — spectre `vsource` has **no `ac=` parameter**: set `mag=1` on the source (`V1 (vin 0) vsource dc=0 mag=1`) and read the response as a complex phasor per frequency. A `port` element drives `ac` through the same small-signal surface — `mag=`/`phase=` on the port line (see the Port usage section below), so a `type=dc` port can carry the termination and a small-signal stimulus at once.
 
 ## S-parameter analysis (`sp`)
 
 Statement shape (cascade testbench style): `sp sp ports=[PORT0 PORT1] start=1G stop=40G step=0.1G paramtype=yz`.
 
 - **`paramtype=yz` emits Y- and Z-parameter results alongside S** — one `sp` run therefore yields the S, Y and Z matrices together, no re-run needed; leave it off when only S is wanted.
-- Ports are `PORT0 ... port r=50 type=sine` / `PORT1 ... port r=50 type=dc` elements; the `ports=[...]` list fixes the port ordering of the matrices.
+- Ports are `PORT0 ... port r=50 type=sine` / `PORT1 ... port r=50 type=dc` elements; the `ports=[...]` list fixes the port ordering of the matrices — the full port surface (complex `r=`/`x=` impedance, large/small-signal drive, PAC) lives in the Port usage section below.
 - **Result organization**: the psfascii `sp.sp` holds one frequency vector plus the flattened matrix traces (`s11..sNN` complex curves; with `paramtype=yz` the Y/Z traces join them) — per point `NN/` of a sweep, under `netlist.scs.raw/`. From ten ports up spectre switches the trace NAME to the colon spelling (`s1:12`); the parser accepts both, and the flattened output keys follow the same rule — concatenated while every port index is a single digit, colon once either index needs two digits.
 
 ## Swept PSS (`sweeppss` + `pss`, the `template_thorough.scs` variant)
@@ -103,3 +103,33 @@ sweeppss sweep param=pin start=-20 stop=30 step=1 {
 
 - **Never write `dbm=@@pin@@` on the PORT0 line.** The placeholder substitutes a literal, freezing the port power so the sweep has no effect. PORT0 must reference the swept parameter as `dbm=pin`.
 - **Never remove `pin` from the `parameters` line.** `sweeppss sweep param=pin` needs `pin` as a defined parameter, or Spectre errors out (SFE-1997). Keep `pin=@@pin@@` in the parameters line (config `pin:[0]`).
+
+## Port usage — large signal, small signal and PAC on the `port` element
+
+The `port` element carries the whole excitation/termination surface for the `ac`, `sp` and PSS recipes above. Four real-shaped port lines — the sine drive (verbatim from a load-pull testbench netlist), the dc port with a dc value, the full small-signal surface (`ac`/`pac`/`xf` parameters on one line), and the complex-impedance drive:
+
+```
+PORT0 (IN AVSS) port r=50 type=sine freq=fin dbm=pin fundname="fin"
+PORT1 (OUT AVSS) port r=50 dc=1 type=dc
+PORT1 (OUT AVSS) port r=50 type=dc pacmag=3 pacphase=3 mag=2 phase=2 xfmag=4
+PORT0 (IN AVSS) port r=123 x=456 type=sine freq=fin dbm=pin fundname="fin"
+```
+
+- **Complex impedance**: `r=` is the real (resistive) part and `x=` the imaginary (reactive) part; omit `x=` for a purely real termination. Both take literals or parameter references, so a complex termination sweeps like any other netlist parameter (`r=Zs x=Xs` declared on the `parameters` line, or the `r=@@Zs@@` placeholder form in a template).
+- **Swept complex loads (load pull) never touch the port line**: the `lphb loadpull` analysis wraps an `hb` run and sweeps a reflection-coefficient grid at a chosen port — `lphb loadpull inst=PORT1 rho=amp rhostart=0.1 rhostop=0.9 rholin=15 phi=phi phistart=0 phistop=350 phistep=10 z0=50 { hb hb ... }` — the magnitude and phase of Gamma over the reference impedance `z0`; a grid point converts back to a load impedance with `Z = z0*(1+G)/(1-G)` (G = `rho*e^(j*phi)`) for Smith-chart work.
+
+### Large signal — dc and sine
+
+- **dc port**: `type=dc` — a termination/bias-only port carries no `fundname` and no `dbm`; use it for the output port of two-port recipes and for reference terminations. `dc=` sets the port's dc value (bias/offset).
+- **Sine drive (the PSS/hb excitation)**: `type=sine` + `dbm=` sets the large-signal power and `fundname="fin"` binds the port to the named fundamental (keep `fund=fin` on the `pss` line pointing at the same name); the frequency rides the parameter (`freq=fin`), so one port line serves every swept frequency point. The two pitfalls in the Swept PSS section above apply unchanged — the port line references the swept parameters, never placeholder literals.
+
+### Small signal — ac and xf
+
+The small-signal parameters ride the port line regardless of its `type` — the third example line above is a `type=dc` port carrying the whole surface at once.
+
+- **`ac`**: `mag=`/`phase=` on the port line drive the AC sweep — the same surface as the source's `mag` (spectre `vsource` has no `ac=` parameter, see the AC section above); the response reads as a complex phasor per frequency.
+- **`xf` (transfer function)**: port-to-port transfer extraction; the stimulated port carries `xfmag=` on the port line. The `xf` statement shape is not covered in this page yet — add it from a real netlist when a workload needs it.
+
+### PAC — PSS auxiliary
+
+- **`pac` (periodic AC)**: small-signal analysis around the periodic (HB/PSS) operating point computed by the Swept PSS recipes above — an auxiliary ride-on analysis; the drive rides `pacmag=`/`pacphase=` on the port line. The `pac` statement shape is not covered in this page yet — add it from a real netlist when a workload needs it.
