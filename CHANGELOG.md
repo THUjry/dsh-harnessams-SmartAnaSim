@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- `engines.dsh` re-pinned to 0.2.3-alpha.3 (2026-12-02, host upgrade wave), following the host upgrade from 0.2.2-rc.5; tests 80/80 at the re-pin.
 - Tool descriptions and parameter schemas compressed to per-tool token budgets (2026-12-01): every model tool's `{name, description, parameters}` face is budgeted (ceil(chars/4)) under a 600 cap, the rule enumerations and long recipes moving into the smart-spectre skill pages the descriptions point at (the compressed contracts stay in the descriptions); a budget regression test pins the ceiling. Tests 78 -> 79 (`tests/toolbudget.test.mjs`).
 - `@@P@@` placeholders are allowed on include statements (2026-11-28): the include path or the `section=` value may sweep (dspf extracts, corner sections); an include-only sweep no longer warns about a missing parameters statement.
 - nf gains a warning threshold above the range gate (2026-11-28): `nf_warn` (a check-params chain key, default 50) — a count at or above it warns, never fails.
