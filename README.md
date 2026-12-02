@@ -89,6 +89,7 @@ Every functional area maps to its test files (file-level; the suites run with ba
 | `result_examples` physics-anchor self-test (27 anchors over the five per-analysis parsers) | `tests/result_example_test.mjs` (mounting `tests/result_example_test.py`) |
 | Shipped-script census + family filename prefix convention | `tests/pipeline.test.mjs` |
 | Subagent identity walk + byte-identity mirror guard | `tests/subagent.test.mjs` (the policy file is shared verbatim with the HarnessAMS repo) |
+| Relative path anchoring of tool arguments (`spectre_pre_check` / `snp_read` / `snp_extract` / `post_check` against the session workspace) | `tests/anchor.test.mjs` |
 
 ## Workspace convention
 

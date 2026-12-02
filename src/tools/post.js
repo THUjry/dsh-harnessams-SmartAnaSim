@@ -7,6 +7,7 @@
 // layer. Not part of the routine pipeline: the tool description carries the
 // call-only-when-results-look-wrong posture. Pure tool surface: no UI.
 import { runPython, sessionEnv, cliError } from '../py.js'
+import { anchorPath, projectAnchor } from '../anchor.js'
 
 export function postTools(ctx = {}) {
   return [
@@ -18,15 +19,16 @@ export function postTools(ctx = {}) {
         + 'scans every point (bad points are reported, never skipped) and returns a classified issue '
         + 'report: coverage, per-point statuses, parse errors, missing/non-finite values, '
         + 'non-monotonic axes, parser-dropped VALUE lines (STRUCT data), errlog tails. Zero file '
-        + 'artifacts.',
+        + 'artifacts. Relative paths resolve against the project root.',
       parameters: {
         work_dir: { type: 'string', description: 'Sweep run dir (NN/ + sweep_progress.json)' },
         raw_dir: { type: 'string', description: "One point's raw dir" },
       },
       async execute(args, exec) {
+        const anchor = projectAnchor(ctx, exec)
         const argv = []
-        if (args.work_dir != null) argv.push('--work-dir', args.work_dir)
-        if (args.raw_dir != null) argv.push('--raw-dir', args.raw_dir)
+        if (args.work_dir != null) argv.push('--work-dir', anchorPath(args.work_dir, anchor))
+        if (args.raw_dir != null) argv.push('--raw-dir', anchorPath(args.raw_dir, anchor))
         let stdout
         try {
           ;({ stdout } = await runPython('spectre/spectre_post_check.py', argv, 120_000, { env: sessionEnv(exec, ctx), signal: exec?.signal }))

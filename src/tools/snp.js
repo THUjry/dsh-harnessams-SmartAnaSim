@@ -8,6 +8,7 @@
 // gate once the 0.2.3 line stabilizes (design note in the root repo's
 // dev/todo).
 import path from 'node:path'
+import { anchorPath, projectAnchor } from '../anchor.js'
 import { cliError, readJsonIfExists, runPython, sessionEnv } from '../py.js'
 
 // The Python side is the single owner of output naming: both scripts print
@@ -55,21 +56,23 @@ export function snpTools(ctx = {}) {
       description: 'Read an S-parameter file (Touchstone .s1p..sNp, Spectre psfascii sp.sp, or a snp_read '
         + 'params CSV) and dump per-frequency S/Z/Y matrices to CSV, with header info, band '
         + 'statistics, a reciprocity diagnostic and max |Sij|. Passive-device parameter extraction '
-        + 'is snp_extract.',
+        + 'is snp_extract. Relative paths resolve against the project root.',
       parameters: {
         file: { type: 'string', required: true, description: 'Input file path (.sNp / sp.sp / params CSV)' },
         param: { type: 'string', enum: ['S', 'Z', 'Y'], description: 'Matrix kind to dump (default S)' },
         out_dir: { type: 'string', description: 'Output directory (default: beside the input file)' },
       },
       async execute(args, exec) {
-        const argv = ['--file', String(args.file)]
+        const anchor = projectAnchor(ctx, exec)
+        const file = anchorPath(args.file, anchor)
+        const outDir = args.out_dir ? anchorPath(args.out_dir, anchor) : null
+        const argv = ['--file', file]
         if (args.param) argv.push('--param', String(args.param))
-        if (args.out_dir) argv.push('--out-dir', String(args.out_dir))
+        if (outDir) argv.push('--out-dir', outDir)
         const { stdout } = await runPython('snp/snp_read.py', argv, 180_000, { env: sessionEnv(exec, ctx), signal: exec?.signal })
           .catch((e) => { throw new Error(`snp_read failed: ${cliError(e)}`) })
-        const dir = args.out_dir ? path.resolve(args.out_dir) : path.dirname(path.resolve(String(args.file)))
         const jsonPath = wrotePaths(stdout).find((p) => p.endsWith('_read.json'))
-          ?? path.join(dir, `${fallbackStem(args.file)}_read.json`)
+          ?? path.join(outDir ?? path.dirname(file), `${fallbackStem(file)}_read.json`)
         return {
           ok: true,
           output: stdout.trim(),
@@ -91,12 +94,15 @@ export function snpTools(ctx = {}) {
         if (unknown.length) {
           throw new Error(`snp_extract: unknown parameter(s): ${unknown.join(', ')} — valid keys: ${Object.keys(EXTRACT_PARAMS).join(', ')}`)
         }
-        const argv = ['--file', String(args.file), '--type', String(args.type)]
+        const anchor = projectAnchor(ctx, exec)
+        const file = anchorPath(args.file, anchor)
+        const outDir = args.out_dir ? anchorPath(args.out_dir, anchor) : null
+        const argv = ['--file', file, '--type', String(args.type)]
         for (const [k, v] of Object.entries(args)) {
           if (['file', 'type', 'out_dir'].includes(k) || v === undefined || v === null || v === '') continue
           argv.push(`--${k.replace(/_/g, '-')}`, String(v))
         }
-        if (args.out_dir) argv.push('--out-dir', String(args.out_dir))
+        if (outDir) argv.push('--out-dir', outDir)
         // Exit 1 is a CONTRACT of snp_extract.py's main: "unphysical, but the
         // JSON with summary/port_plan is still written" — the structured
         // result IS the diagnosis. Only rethrow when no JSON landed (usage /
@@ -109,9 +115,8 @@ export function snpTools(ctx = {}) {
           stdout = typeof e?.stdout === 'string' ? e.stdout : ''
           failed = e
         }
-        const dir = args.out_dir ? path.resolve(args.out_dir) : path.dirname(path.resolve(String(args.file)))
         const jsonPath = wrotePaths(stdout).find((p) => p.endsWith(`_extract_${args.type}.json`))
-          ?? path.join(dir, `${fallbackStem(args.file)}_extract_${args.type}.json`)
+          ?? path.join(outDir ?? path.dirname(file), `${fallbackStem(file)}_extract_${args.type}.json`)
         const json = readJsonIfExists(jsonPath)
         if (failed && !json) {
           throw new Error(`snp_extract failed: ${cliError(failed)}`)

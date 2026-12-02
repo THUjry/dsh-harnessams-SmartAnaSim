@@ -22,6 +22,7 @@
 // its own.
 import { runPreCheck } from '../precheck.js'
 import { effectiveSessionId } from '../subagent.js'
+import { anchorPath, projectAnchor } from '../anchor.js'
 
 export function spectreTools(ctx = {}) {
   return [
@@ -35,7 +36,7 @@ export function spectreTools(ctx = {}) {
         + 'before staging, so a direct call is a re-run, not a required pipeline step. Full rule set and '
         + 'the sweep_config.json schema: the smart-spectre skill.',
       parameters: {
-        run_dir: { type: 'string', required: true, description: 'Run dir holding template*.scs + sweep_config.json' },
+        run_dir: { type: 'string', required: true, description: 'Run dir holding template*.scs + sweep_config.json; relative paths resolve against the project root' },
         session_id: { type: 'string', description: 'Session whose confirmed table applies (default: the calling session)' },
       },
       async execute(args, exec) {
@@ -47,7 +48,7 @@ export function spectreTools(ctx = {}) {
         const sid = typeof args.session_id === 'string' && args.session_id
           ? args.session_id
           : effectiveSessionId(ctx, exec?.agent)
-        return runPreCheck(args.run_dir, sid)
+        return runPreCheck(anchorPath(args.run_dir, projectAnchor(ctx, exec)), sid)
       },
     },
   ]
