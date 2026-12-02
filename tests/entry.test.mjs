@@ -14,7 +14,7 @@ const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const EXPECTED = [
   'gen_vsch_export', 'gen_vsch_import',
   'post_check',
-  'snp_extract', 'snp_guide', 'snp_read',
+  'snp_extract', 'snp_read',
   'spectre_pre_check',
 ]
 
@@ -48,7 +48,7 @@ test('bundled smart-spectre skill registers with resourceBase and names every co
   assert.equal(registerSkills({ skills: null }).length, 0, 'fail-open without ctx.skills')
 })
 
-test('apply registers the 7 tools', () => {
+test('apply registers the 6 tools', () => {
   const registered = []
   const ctx = {
     effect: (fn) => { fn() },
@@ -76,10 +76,10 @@ test('family toggles select the registered tool families (only explicit false tr
   const names = (config) => toolDefinitions({}, config).map((d) => d.name).sort()
   assert.deepEqual(names({}), EXPECTED)
   assert.deepEqual(names(undefined), EXPECTED)
-  assert.deepEqual(names({ spectre: false }), ['gen_vsch_export', 'gen_vsch_import', 'post_check', 'snp_extract', 'snp_guide', 'snp_read'])
+  assert.deepEqual(names({ spectre: false }), ['gen_vsch_export', 'gen_vsch_import', 'post_check', 'snp_extract', 'snp_read'])
   assert.deepEqual(names({ snp: false }), ['gen_vsch_export', 'gen_vsch_import', 'post_check', 'spectre_pre_check'])
-  assert.deepEqual(names({ vsch: false }), ['post_check', 'snp_extract', 'snp_guide', 'snp_read', 'spectre_pre_check'])
-  assert.deepEqual(names({ post: false }), ['gen_vsch_export', 'gen_vsch_import', 'snp_extract', 'snp_guide', 'snp_read', 'spectre_pre_check'])
+  assert.deepEqual(names({ vsch: false }), ['post_check', 'snp_extract', 'snp_read', 'spectre_pre_check'])
+  assert.deepEqual(names({ post: false }), ['gen_vsch_export', 'gen_vsch_import', 'snp_extract', 'snp_read', 'spectre_pre_check'])
   assert.deepEqual(names({ spectre: false, snp: false }), ['gen_vsch_export', 'gen_vsch_import', 'post_check'])
   assert.deepEqual(names({ spectre: false, snp: false, vsch: false }), ['post_check'])
   assert.deepEqual(names({ spectre: false, snp: false, vsch: false, post: false }), [])
@@ -95,7 +95,7 @@ test('family toggles select the registered tool families (only explicit false tr
 
 test('every tool compiles to an object-rooted JSON Schema with typed properties', () => {
   const defs = toolDefinitions()
-  assert.equal(defs.length, 7)
+  assert.equal(defs.length, 6)
   for (const def of defs) {
     const tool = makeTool(def)
     assert.equal(tool.parameters.type, 'object', `${def.name} parameters root`)
@@ -107,12 +107,9 @@ test('every tool compiles to an object-rooted JSON Schema with typed properties'
       assert.ok(Object.hasOwn(tool.parameters.properties, key), `${def.name} required ${key}`)
     }
     // The registry validates execute() results against output.schema: every
-    // tool uses makeTool's object-rooted default except snp_guide, whose
-    // string flow doc carries a string-schema output override.
-    assert.equal(tool.output.schema.type, def.name === 'snp_guide' ? 'string' : 'object')
-    if (def.name !== 'snp_guide') {
-      assert.equal(tool.output.schema.additionalProperties, true)
-    }
+    // tool uses makeTool's object-rooted default.
+    assert.equal(tool.output.schema.type, 'object')
+    assert.equal(tool.output.schema.additionalProperties, true)
     assert.equal(typeof tool.output.render, 'function')
   }
 })
@@ -150,66 +147,4 @@ test('parameter enum declarations survive compilation', () => {
   assert.deepEqual(extract.parameters.properties.type.enum,
     ['tl', 'coupled_tl', 'transformer', 'inductor'])
   assert.deepEqual(extract.parameters.required.sort(), ['file', 'type'])
-})
-
-test('deferred snp tools register with when + deferLoading', () => {
-  const registered = new Map() // name -> { tool, opts }
-  const ctx = {
-    effect: (fn) => { fn() },
-    tools: { register: (t, opts) => registered.set(t.name, { tool: t, opts }) },
-  }
-  apply(ctx)
-  for (const name of ['snp_read', 'snp_extract']) {
-    assert.equal(registered.get(name).tool.deferLoading, true, `${name} deferLoading`)
-    assert.equal(typeof registered.get(name).opts?.when, 'function', `${name} when`)
-  }
-})
-
-test('snp_guide activates the deferred family for the calling agent only', async () => {
-  const defs = toolDefinitions()
-  const guide = makeTool(defs.find((d) => d.name === 'snp_guide'))
-  const deferred = defs.filter((d) => d.deferLoading === true)
-  assert.deepEqual(deferred.map((d) => d.name).sort(), ['snp_extract', 'snp_read'])
-  // Unique id: the activation set is module-level and shared across tests.
-  const agent = { id: `session-guide-test-${Date.now()}` }
-  assert.equal(deferred.every((d) => d.when({ agent }) === false), true)
-  const doc = await guide.execute({}, { agent })
-  assert.equal(typeof doc, 'string')
-  assert.match(doc, /snp_read/)
-  assert.equal(deferred.every((d) => d.when({ agent }) === true), true)
-  assert.equal(deferred.every((d) => d.when({ agent: { id: 'some-other-agent' } }) === false), true)
-  // Degenerate contexts (service-level call without an agent, activation
-  // context without an id) must not admit or crash.
-  await guide.execute({}, {})
-  assert.equal(deferred.every((d) => d.when({}) === false), true)
-})
-
-test('a seeded subagent admits the deferred family through the parent activation (non-seeded does not)', async () => {
-  const defs = toolDefinitions()
-  const guide = makeTool(defs.find((d) => d.name === 'snp_guide'))
-  const deferred = defs.filter((d) => d.deferLoading === true)
-  const stamp = Date.now()
-  // The user-visible session activates by reading the guide itself.
-  const user = { id: `session-user-${stamp}` }
-  await guide.execute({}, { agent: user })
-  // A SEEDED child carries the parent's log prefix (the guide call + doc),
-  // so the declaration admission reflects the inherited state; a NON-seeded
-  // child must read the guide itself. Ancestors resolve via ctx.agents.
-  const agents = new Map([[user.id, user]])
-  const ctx = { agents: { get: (id) => agents.get(id) } }
-  const seeded = { id: `session-seed-${stamp}`,
-    session: { header: { origin: 'subagent', parentSession: user.id, isSeeded: true } } }
-  const unseeded = { id: `session-noseed-${stamp}`,
-    session: { header: { origin: 'subagent', parentSession: user.id, isSeeded: false } } }
-  // Set membership alone carries one hop of inheritance: the parent id sits
-  // in snpActivated, so even the default-ctx defs (no agents map) admit the
-  // seeded child. The ctx.agents walk matters for deeper chains whose
-  // intermediate ids are not themselves in the set.
-  assert.equal(deferred.every((d) => d.when({ agent: seeded }) === true), true, 'membership carries the seeded hop')
-  const scoped = toolDefinitions(ctx).filter((d) => d.deferLoading === true)
-  assert.equal(scoped.every((d) => d.when({ agent: seeded }) === true), true, 'seeded child inherits admission')
-  assert.equal(scoped.every((d) => d.when({ agent: unseeded }) === false), true, 'non-seeded child admits nothing')
-  // The unseeded child still self-serves: its own guide call admits it.
-  await guide.execute({}, { agent: unseeded })
-  assert.equal(scoped.every((d) => d.when({ agent: unseeded }) === true), true, 'non-seeded after its own guide call')
 })

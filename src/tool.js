@@ -100,7 +100,7 @@ export function makeTool(def) {
     output: def.output ?? {
       // Object-rooted and explicitly open: the registry validates this schema
       // against execute() results (a string return needs a string-schema
-      // override on the def — see snp_guide).
+      // override on the def).
       schema: { type: 'object', properties: { ok: { type: 'boolean' } }, additionalProperties: true },
       render: (_args, value) => [{
         type: 'text',
@@ -113,11 +113,6 @@ export function makeTool(def) {
       return def.execute(args ?? {}, exec)
     },
   }
-  // Author-facing `deferLoading` (literal true only, same rule as defineTool)
-  // marks the tool for deferred declaration loading; the registry projection
-  // preserves it and toolUpdate-capable routes activate the tool via
-  // tool-addition instead of resending the full declaration list.
-  if (def.deferLoading === true) tool.deferLoading = true
   return tool
 }
 
@@ -128,11 +123,7 @@ export function registerTools(ctx, defs) {
     if (names.has(def.name)) throw new Error(`duplicate tool name: ${def.name}`)
     names.add(def.name)
     if (def.name === 'run_code') throw new Error('tool name "run_code" is reserved')
-    // A def may carry a `when` admission predicate (author-facing; makeTool
-    // keeps it out of the registered tool object). It is evaluated by the
-    // agent loop once per proposed step — keep it pure (no I/O, no registry
-    // mutation) and one-way per session.
-    ctx.tools.register(makeTool(def), def.when ? { when: def.when } : undefined)
+    ctx.tools.register(makeTool(def))
   }
   return names
 }

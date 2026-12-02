@@ -1,8 +1,7 @@
 // Per-tool token budgets for the model-facing definitions. The host sends each
 // tool as {name, description, parameters} and the context meter prices exactly
 // that JSON at ceil(chars/4), so these budgets pin the fixed per-request
-// overhead a tool adds to every step of a session. Deferred snp tools are
-// budgeted too: they join the declarations once snp_guide activates them.
+// overhead a tool adds to every step of a session.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { toolDefinitions } from '../src/index.js'
@@ -10,9 +9,8 @@ import { makeTool } from '../src/tool.js'
 
 const BUDGETS = {
   spectre_pre_check: 250,
-  snp_guide: 120,
   snp_read: 180,
-  snp_extract: 480,
+  snp_extract: 300,
   gen_vsch_import: 320,
   gen_vsch_export: 320,
   post_check: 210,

@@ -7,10 +7,9 @@
 //                      language format, sweep-parameter presence and the value
 //                      gates — pure JS, no python on the tool path (see
 //                      src/precheck.js)
-//   snp_*             S-parameter reading / device extraction — guide-gated:
-//                     only snp_guide is always declared; snp_read/snp_extract
-//                     register deferred (deferLoading + when) and enter the
-//                     session via the guide (see src/tools/snp.js)
+//   snp_*             S-parameter reading / device extraction — always
+//                     declared (the guide-gated deferral is retired with the
+//                     0.2.3 host; see src/tools/snp.js)
 //   gen_vsch_*        Virtuoso schematic interaction, command-assembly face:
 //                     gen_vsch_import / gen_vsch_export return ready-to-run
 //                     text blocks (shell + Cadence SKILL) for the netlist <->
@@ -51,7 +50,7 @@ export const inject = ['tools', 'skills', 'agents']
 
 // DSH-native per-family toggles (official tool-fs precedent): each family
 // registers only when its switch is not explicitly false (defaults keep
-// the full 7-tool surface). Changing the config hot-swaps the plugin: cordis
+// the full 6-tool surface). Changing the config hot-swaps the plugin: cordis
 // restarts the fiber and apply() re-registers with the new selection.
 export const Config = z.object({
   spectre: z.boolean().default(true).description('Register the spectre_* tool family (Spectre netlist pre-check).'),

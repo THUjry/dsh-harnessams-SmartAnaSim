@@ -2,13 +2,12 @@
 
 > Simulator tools, pure and standalone — Spectre netlist pre-check (format/value validation for hand-written run directories), S-parameter reading/extraction, Virtuoso schematic interaction (command/SKILL-text assembly for the netlist <-> OA round trip), and on-demand post-run data-integrity diagnostics. No other plugin is required: the sweep worker and the analysis scripts under `scripts/` run with plain python, and the bundled `smart-spectre` skill documents the whole configuration surface (the HarnessAMS suite drives the same workers through its own managed batch channel, with the workspace `sim_scripts_dir` pointing at this package's `scripts/` tree). npm package `dsh-harnessams-smart-ana-sim`, row id `harnessams-smart-ana-sim`. Install paths and the compatibility matrix live in the top-level `HarnessAMS` repo. This repo's docs describe the current implementation only; development history lives in the root HarnessAMSproject repo's stage chronicle.
 
-## Tool surface (7)
+## Tool surface (6)
 
 | Family | Tool | Runs where |
 |---|---|---|
 | Spectre | `spectre_pre_check` | the host executing this plugin (pure JS checks; nothing executes, nothing is written) |
-| S-parameter | `snp_guide` (always declared) | local (tools only, no UI) |
-| S-parameter | `snp_read`, `snp_extract` (deferred, guide-gated) | local (tools only, no UI) |
+| S-parameter | `snp_read`, `snp_extract` (always declared) | local (tools only, no UI) |
 | Virtuoso | `gen_vsch_import` | local (assembles ready-to-run command/SKILL text; never executes, no file artifacts) |
 | Virtuoso | `gen_vsch_export` | local (assembles ready-to-run command/SKILL text; never executes, no file artifacts) |
 | Post-run | `post_check` | local (collect-style diagnostics over a run dir; zero file artifacts) |
@@ -36,14 +35,6 @@ When a headless carrier fails, the skill blocks double as the F1 fallback: paste
 
 > **Wording rule**: in this repo, "SKILL language" / "SKILL script" always means the Cadence SKILL language (the language itself — not necessarily a file on disk); lowercase `skill` or the bare word means a DSH plugin skill like `smart-spectre`.
 
-## Deferred snp loading (guide-gated)
-
-`snp_read` and `snp_extract` register with `deferLoading: true` plus a `when` admission predicate, so they stay out of the model-facing declarations until the always-resident `snp_guide` tool is called (its execute marks the calling agent and returns the usage flow):
-
-- On routes whose model declares `toolUpdate` (e.g. the default `deepseek-flash`), the loop appends the two tools via `tool-addition` — the KV-cache prefix is preserved; the declaration tokens are paid only by sessions that actually use the family.
-- On routes without `toolUpdate`, `deferLoading` is stripped by the route: the `when` gating still keeps the tools out of spectre-only sessions, but activation resends the full declaration list (one-time prefix break at that step).
-- Activation is **one-way** per session (addition-only routes drop tool-removal; the set is never unset) and keyed by agent id string, so it survives in-process session restore (a reopened session gets a fresh Agent object with the same id). After a server restart the set is empty and the model self-heals by calling `snp_guide` again. A delegated subagent inherits an ancestor's activation through SEEDED links (`src/subagent.js`, D-003: the inherited history prefix already carries the guide call, so the declaration reflects it — the walk continues only while every child link is seeded); a non-seeded subagent reads the guide itself.
-
 ## Why this shape
 
 - `spectre_pre_check` is simulator-specific: it validates `simulator lang=spectre`, `@@P@@` placeholder placement (parameters and include statements — the include path or `section=` value may sweep; `@@temperature@@` on a simulatorOptions line stays exempt), sweep-parameter presence, the unit-suffix rule (a bare geometry number means metres in Spectre), the ideal R/C/L value ranges, the nf range with its `nf_warn` warning threshold (default 50) and the default-rejected `m` (a same-line `// m-release` comment releases it, then 1..1000); name gates (reserved words from the merged official tables — all errors — and C-identifier name forms, integer/bang nets only, backslash escapes banned) and template size gates (warn above 10 KB, reject above 100 KB) — pure JS, so the submit path needs no local python.
@@ -54,7 +45,7 @@ When a headless carrier fails, the skill blocks double as the F1 fallback: paste
 
 ```
 src/
-  index.js                 entry: registers the 7 tools + the smart-spectre skill
+  index.js                 entry: registers the 6 tools + the smart-spectre skill
   tool.js                  parameter DSL -> valid JSON Schema compiler + validation
   skills.js                bundled-skill registration (resourceBase = the skill dir)
   subagent.js              shared subagent identity/state policy (byte-mirrored with HarnessAMS)
@@ -88,10 +79,10 @@ Every functional area maps to its test files (file-level; the suites run with ba
 
 | Functional area | Tests |
 |---|---|
-| Plugin entry: 7-tool registration, JSON-Schema compilation, family toggles, deferred snp loading/activation/inheritance | `tests/entry.test.mjs` |
+| Plugin entry: 6-tool registration, JSON-Schema compilation, family toggles | `tests/entry.test.mjs` |
 | Model tool-definition token budget (per-tool cap over name/description/parameters) | `tests/toolbudget.test.mjs` |
 | `spectre_pre_check` engine (five families: format/sweep/value/reserved/identifiers, check-params chain, session resolution) | `tests/precheck.test.mjs` |
-| `snp_guide` / `snp_read` / `snp_extract` tool faces + numeric suites | `tests/snp.test.mjs` (mounting `tests/snp_common_test.py`, `tests/snp_extract_test.py`) |
+| `snp_read` / `snp_extract` tool faces + numeric suites | `tests/snp.test.mjs` (mounting `tests/snp_common_test.py`, `tests/snp_extract_test.py`) |
 | `gen_vsch_import` / `gen_vsch_export` scheme contracts | `tests/vsch.test.mjs` |
 | `post_check` tool face + collect-all diagnostics | `tests/post.test.mjs` (mounting `tests/post_check_test.py`) |
 | Python self-test mounts (worker, psf parse, netlist checks) + sessionEnv identity | `tests/spectre.test.mjs` (mounting `tests/spectre_worker_test.py`, `tests/psf_parse_test.py`, `tests/spectre_checks_test.py`) |
@@ -105,7 +96,7 @@ The family-level `harnessams.json` walker is retired (D-002): configuration live
 
 ## Tool family toggles
 
-Each family registers only when its DSH plugin-config switch is not explicitly `false` (all default `true` — the full 7-tool surface, guide included on the snp side). Change the config and cordis hot-swaps the plugin: the fiber restarts and the new selection registers immediately, no reboot.
+Each family registers only when its DSH plugin-config switch is not explicitly `false` (all default `true` — the full 6-tool surface). Change the config and cordis hot-swaps the plugin: the fiber restarts and the new selection registers immediately, no reboot.
 
 > DSH (re-checked on 0.2.2-rc.5) does not auto-render a bundle's config: switches appear in the plugin manager only when the bundle ships a browser half registering the `plugins.row.config` slot (key `<package>#<row id>`). This package ships no browser half (deferred), so edit the booleans through the profile config layer; the `Config` export still drives defaults and the hot-swap server-side.
 
@@ -150,8 +141,6 @@ The run directory is hand-written (`template*.scs` with `@@P@@` placeholders on 
 `spectre_checks.py` is the gen-script companion of `spectre_pre_check` (the JS engine in `src/precheck.js` is the submit-path authority; both faces enforce the same contract): `simulator lang=spectre`, forbidden SPICE directives, subckt/ends pairing, `@@PARAM@@` placement (parameters and include statements, `@@temperature@@` on a simulatorOptions line exempt), `@@P@@` <-> sweep-parameter presence, the `template*.scs` family naming warning (default `template.scs`; outside-family names warn — the declared-vs-uploaded match is the submitting channel's business), the u/n-suffix geometry rule, the ideal R/C/L value-range gate (R 0.1..1M ohm, C 1f..1u farad, L 0.1p..10n henry), the nf/m multiplier gates (nf positive integers in 1..128 with a warning at or above `nf_warn` — default 50; m rejected by default, a same-line `// m-release` comment releasing it, then 1..1000), the name gates (reserved-word collisions on instance/subckt/model/net/parameter name slots — merged official tables, all errors — and identifier name forms with integer/bang nets, backslash escapes banned) and the template size gates (10 KB warn / 100 KB reject). Workspace defaults (legacy `bias_check`/`strict_includes` keys are ignored on read — retired with their check families): `common_workspace.read_check_params` resolves the effective chain built-in defaults <- `.harnessams/check_params.json` (project fallback) <- the calling session's confirmed table in `.harnessams/sessions.json`, keyed by the shell-env built-in `DSH_SESSION_ID` (injected by the host into every model-run shell and passed through the tool shells via `exec.agent.id` — a delegated subagent rides its topmost user-visible ancestor's id, `src/subagent.js` D-003; runs without a session identity fall back to the project layer) — it supplies the default R/C/L and nf/m tables, the `nf_warn` threshold and the unit_check switch; every failure path falls back to the built-in constants (fail-open).
 
 ## S-parameter reading and extraction (snp_read / snp_extract)
-
-These two tools are deferred and guide-gated (see "Deferred snp loading" above): call `snp_guide` first in a session that needs them.
 
 The chain is strictly convert-then-extract: `snp_read` accepts Touchstone v1 (`.s1p` .. `.sNp`), Spectre psfascii `sp.sp` (S/Y/Z paramtype), or a params CSV, and writes the per-frequency S/Z/Y curve CSV (lossless `%.17g` round trip) plus a summary. `snp_extract` accepts **only that params CSV** — raw `.sNp` / `sp.sp` inputs exit 2 with a convert-first hint. All math runs on Z-parameters (per-port reference impedances honored).
 
