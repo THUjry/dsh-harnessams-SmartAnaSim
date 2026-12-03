@@ -74,6 +74,10 @@ from spectre.spectre_psf_parse import parse_psf_ascii_file, scalar_signals  # no
 
 print_lock = threading.Lock()
 
+# How often a running Spectre is polled (completion, timeout, extensions)
+# while one point runs, in seconds.
+POLL_INTERVAL_SEC = 2
+
 
 def _has_flag(args, flag):
     for a in args:
@@ -284,7 +288,7 @@ def run_single_point(work_dir, idx, params, config, spectre_cmd):
                         % (elapsed, timeout))
                     result["returncode"] = -1
                     break
-            time.sleep(2)
+            time.sleep(POLL_INTERVAL_SEC)
     except FileNotFoundError:
         result["status"] = "error"
         result["error_message"] = "Spectre not found: %s" % spectre_cmd

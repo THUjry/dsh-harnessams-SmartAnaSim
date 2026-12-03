@@ -290,8 +290,8 @@ def test_timeout_kills_process_group():
 
 def test_timeout_extensions_take_max():
     # both extensions granted in the same poll tick: the deadline is the MAX
-    # of the two — the old plain second assignment wound the deadline back
-    # down to the shorter raw extension
+    # of the two — a plain second assignment winds the deadline back down to
+    # the shorter raw extension
     original = W.subprocess
     try:
         W.subprocess = fake_subprocess()
@@ -306,15 +306,15 @@ def test_timeout_extensions_take_max():
                 f.write("Waiting for available license\n")
             FakePopen.mode, FakePopen.rc, FakePopen.killed = "hang", 0, False
             cfg = base_config(timeout_per_point=0.01,
-                              license_wait_extension_sec=3,
-                              raw_progress_extension_sec=2)
+                              license_wait_extension_sec=0.3,
+                              raw_progress_extension_sec=0.2)
             res = W.run_single_point(tmp, 0, {"x": 1}, cfg, sys.executable)
             assert res["status"] == "timeout", res
             assert res["license_wait_extended"] and res["raw_progress_extended"], res
-            # first poll tick lands ~2s in: max deadline = 2s + 3s = 5s, so
-            # the kill happens no earlier than that (the old code kept only
-            # the 2s raw deadline and killed ~2s early)
-            assert res["elapsed_sec"] >= 5.0, res
+            # the first poll tick lands one interval in: the max deadline is
+            # tick + the license extension, so the kill waits for that and
+            # never for the shorter raw-only deadline
+            assert res["elapsed_sec"] >= 0.3, res
     finally:
         W.subprocess = original
 
@@ -336,16 +336,34 @@ def test_progress_writes_during_a_long_single_point():
     # sweep_progress.json untouched for the point's whole runtime)
     original_run = W.run_single_point
     original_resolve = W.resolve_spectre_cmd
+    original_progress = W.write_progress
     original_period = W.PROGRESS_PERIOD_SEC
+    # the long point stays open until the loop has written the running state
+    # this many times — observed from the writer's own call, never by
+    # sampling the file from another thread
+    needed = 3
     try:
-        W.PROGRESS_PERIOD_SEC = 1  # fast cadence for the test
+        W.PROGRESS_PERIOD_SEC = 0.05  # fast cadence for the test
         W.resolve_spectre_cmd = lambda *a, **k: sys.executable
 
+        point_open = threading.Event()
+        cadence_enough = threading.Event()
+        running_writes = []
+
+        def recording_progress(work_dir, names, combos, toolchain=None):
+            prog = original_progress(work_dir, names, combos, toolchain=toolchain)
+            if point_open.is_set() and prog["status"] == "running":
+                running_writes.append(prog["completed"])
+                if len(running_writes) >= needed:
+                    cadence_enough.set()
+            return prog
+
         def slow_point(work_dir, idx, params, config, spectre_cmd):
-            time.sleep(2.5)  # spans at least two 1 s periods
+            point_open.set()
+            cadence_enough.wait(timeout=5)
             meta = {"point_index": idx, "point_name": E.point_name(idx),
                     "simulator": "spectre", "params": dict(params),
-                    "status": "success", "signals": {"m": idx}, "elapsed_sec": 2.5,
+                    "status": "success", "signals": {"m": idx}, "elapsed_sec": 0,
                     "returncode": 0, "error_message": None}
             pdir = os.path.join(work_dir, E.point_name(idx))
             os.makedirs(pdir, exist_ok=True)
@@ -353,36 +371,22 @@ def test_progress_writes_during_a_long_single_point():
             return meta
 
         W.run_single_point = slow_point
+        W.write_progress = recording_progress
         with tempfile.TemporaryDirectory() as tmp:
             make_work(tmp)
-            running_writes = []
-            stop = threading.Event()
-
-            def watcher():
-                while not stop.is_set():
-                    try:
-                        with open(os.path.join(tmp, "sweep_progress.json"),
-                                  encoding="utf-8") as f:
-                            p = json.load(f)
-                        if p.get("status") == "running":
-                            running_writes.append(os.path.getmtime(
-                                os.path.join(tmp, "sweep_progress.json")))
-                    except (OSError, ValueError):
-                        pass
-                    time.sleep(0.2)
-
-            t = threading.Thread(target=watcher, daemon=True)
-            t.start()
             rc = W.main(["--work-dir", tmp, "--config", "sweep_config.json"])
-            stop.set()
-            t.join(timeout=2)
             assert rc == 0, rc
-            assert len(set(running_writes)) >= 2, \
+            assert cadence_enough.is_set(), \
                 ("progress must advance while a long point runs, saw %d distinct "
-                 "running-state writes" % len(set(running_writes)))
+                 "running-state writes" % len(running_writes))
+            assert running_writes == [0] * needed, running_writes
+            # the point's own completion lands in the final write
+            with open(os.path.join(tmp, "sweep_progress.json"), encoding="utf-8") as f:
+                assert json.load(f)["status"] == "completed"
     finally:
         W.run_single_point = original_run
         W.resolve_spectre_cmd = original_resolve
+        W.write_progress = original_progress
         W.PROGRESS_PERIOD_SEC = original_period
 
 
@@ -413,16 +417,23 @@ def test_main_rejects_zero_max_parallel():
 
 
 def main():
-    test_command_building()
-    test_statuses()
-    test_timeout_kills_process_group()
-    test_timeout_extensions_take_max()
-    test_resolve_spectre_cmd_both_separators()
-    test_missing_template_and_signals()
-    test_main_progress_and_markers()
-    test_progress_writes_during_a_long_single_point()
-    test_main_rejects_zero_max_parallel()
-    test_main_startup_errors()
+    # the hang/timeout paths poll the fake process every 20 ms instead of
+    # the production 2 s — the paths do not depend on how long the gap is
+    saved_poll = W.POLL_INTERVAL_SEC
+    W.POLL_INTERVAL_SEC = 0.02
+    try:
+        test_command_building()
+        test_statuses()
+        test_timeout_kills_process_group()
+        test_timeout_extensions_take_max()
+        test_resolve_spectre_cmd_both_separators()
+        test_missing_template_and_signals()
+        test_main_progress_and_markers()
+        test_progress_writes_during_a_long_single_point()
+        test_main_rejects_zero_max_parallel()
+        test_main_startup_errors()
+    finally:
+        W.POLL_INTERVAL_SEC = saved_poll
     print("spectre worker tests ok")
 
 
