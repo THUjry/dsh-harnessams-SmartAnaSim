@@ -31,12 +31,22 @@ export function postTools(ctx = {}) {
         if (args.raw_dir != null) argv.push('--raw-dir', anchorPath(args.raw_dir, anchor))
         let stdout
         try {
-          ;({ stdout } = await runPython('spectre/spectre_post_check.py', argv, 120_000, { env: sessionEnv(exec, ctx), signal: exec?.signal }))
+          // a big sweep's collect-all scan is not a 2-minute job on a cold
+          // filesystem: give it the same ceiling the other long tools use
+          ;({ stdout } = await runPython('spectre/spectre_post_check.py', argv, 300_000, { env: sessionEnv(exec, ctx), signal: exec?.signal }))
         } catch (e) {
           // argparse usage errors (neither/both dirs) and IO failures land here
           throw new Error(`post_check failed: ${cliError(e)}`)
         }
-        return JSON.parse(stdout)
+        // the script's contract is "one JSON document on stdout"; a traceback
+        // or a stray log line must surface as a readable error, not a bare
+        // SyntaxError with no context
+        try {
+          return JSON.parse(stdout)
+        } catch {
+          const tail = String(stdout ?? '').trim().split(/\r?\n/).slice(-5).join('\n')
+          throw new Error(`post_check returned a non-JSON report: ${tail || '(empty stdout)'}`)
+        }
       },
     },
   ]
