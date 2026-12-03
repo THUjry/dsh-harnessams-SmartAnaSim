@@ -61,6 +61,39 @@ test('new-style RC netlist passes clean', async () => {
   assert.deepEqual(r.checks.map((c) => c.name), ['language', 'params', 'values', 'reserved', 'identifiers'])
 })
 
+test('inline // tails and backslash continuations are judged per logical line', async () => {
+  const dir = makeRun(
+    'simulator lang=spectre\n'
+    + 'parameters r_val=@@r_val@@ c_val=@@c_val@@ \\\n  pad=1\n'
+    + 'V1 (vin 0) vsource dc=0 mag=1\n'
+    + 'R1 (vin vout) resistor r=r_val // was 1e-15, now a clean literal\n'
+    + 'C1 (vout 0) capacitor c=c_val\n'
+    + 'M1 (out 0 0 0) nch l=0.15u w=1u nf=4 // m=2 would belong in the comment\n'
+    + 'ac ac start=1k stop=100M dec=50\n',
+    { parameters: { r_val: ['1k'], c_val: ['1n'] }, sweep_mode: 'cross_product', netlist_template: 'template.scs' })
+  try {
+    const r = await runPreCheck(dir, null)
+    const msgs = [...r.errors, ...r.warnings].join('\n')
+    assert.ok(!/scientific/i.test(msgs), msgs)
+    assert.ok(!/references a parameter/i.test(msgs), msgs)
+    assert.ok(!/\bm=/.test(msgs), msgs)
+    assert.equal(r.ok, true, msgs)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('netlist_template must stay inside the run directory', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'hams-precheck-out-'))
+  try {
+    writeFileSync(path.join(dir, 'template.scs'), 'simulator lang=spectre\n')
+    writeFileSync(path.join(path.dirname(dir), 'outside.scs'), 'simulator lang=spectre\n')
+    writeFileSync(path.join(dir, 'sweep_config.json'),
+      JSON.stringify({ parameters: {}, netlist_template: '../outside.scs' }))
+    const r = await runPreCheck(dir, null)
+    assert.equal(r.ok, false)
+    assert.match(r.errors.join('\n'), /must stay inside the run directory/)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('the shipped sky130 template shape passes clean', async () => {
   const r = await runPreCheck(templateTStyle, null)
   assert.equal(r.ok, true, JSON.stringify(r))

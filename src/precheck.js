@@ -154,7 +154,7 @@ const MULT_ATTR_RE = { nf: /\bnf\s*=\s*(\S+)/g, m: /\bm\s*=\s*(\S+)/g }
 // usage — analyzeLines drops whole-line comments, so a standalone // m-release
 // line never releases anything.
 const M_USAGE = /\bm\s*=/
-const M_RELEASE = /\/\/.*\bm-release\b/
+const M_RELEASE = /\bm-release\b/
 // Template-size gates: a hand-written template*.scs is typically a few KB —
 // past the warn line large definitions belong in their own included files,
 // and past the hard cap the file is almost certainly a generated or flattened
@@ -255,15 +255,29 @@ function multViolation(value, lo, hi) {
   return null
 }
 
-// Code-line model: { n: original line number, s: stripped text }, comments
-// (//) and blanks dropped — the same stripped view the python checker used.
+// Code-line model: { n: first line number, s: code text, comment: // tail }.
+// One logical line per entry: a trailing backslash joins the next physical line
+// (so a `parameters a=1 \` continuation is ONE parameters statement), and the
+// // tail is split off so a value/name inside a comment can never trip a gate
+// (2026-12-03 review: `r=1k // was 1e-15` used to report scientific notation).
+// The m-release policy reads `comment` on purpose — it is the one rule that
+// LIVES in the comment.
 function analyzeLines(text) {
   const raw = text.split('\n')
   const code = []
-  for (let i = 0; i < raw.length; i++) {
-    const s = raw[i].trim()
-    if (!s || s.startsWith('//')) continue
-    code.push({ n: i + 1, s })
+  let i = 0
+  while (i < raw.length) {
+    const n = i + 1
+    let body = raw[i]
+    while (/\\\s*$/.test(body) && i + 1 < raw.length) {
+      i += 1
+      body = body.replace(/\\\s*$/, ' ') + raw[i]
+    }
+    i += 1
+    const ci = body.indexOf('//')
+    const s = (ci >= 0 ? body.slice(0, ci) : body).trim()
+    if (!s) continue
+    code.push({ n, s, comment: ci >= 0 ? body.slice(ci + 2).trim() : '' })
   }
   return { raw, code }
 }
@@ -436,7 +450,9 @@ function checkValues(code, config, params) {
   // still run on released lines.
   for (const l of code) {
     if (!M_USAGE.test(l.s)) continue
-    if (M_RELEASE.test(l.s)) continue
+    // the release is a COMMENT on the same logical line (analyzeLines keeps
+    // the // tail; a standalone // m-release line never releases anything)
+    if (M_RELEASE.test(l.comment)) continue
     errors.push(`mult: line ${l.n} uses m= — the instance multiplier is rejected by default (only primitives and subckt instances scale; Verilog-A/CMI models ignore it); verify the semantics and add a // m-release comment on that line (the ${params.mult.m[0]}..${params.mult.m[1]} range gate then applies)`)
   }
 
@@ -575,16 +591,15 @@ function checkValues(code, config, params) {
 // ---- name-slot extraction (reserved-word + identifier families) ---------------
 
 // Every name-bearing slot as { kind, n, name } — kinds: instance, subckt,
-// model, param, net. Extraction runs on the pre-comment body of each code
-// line: inline // tails stay in l.s (analyzeLines drops only whole-line
-// comments), and tokens from a comment tail must never masquerade as names.
-// The instance master slot (the primitive/model reference after the net
+// model, param, net. l.s is already code-only (analyzeLines splits the //
+// tail into l.comment), so a token from a comment can never masquerade as a
+// name. The instance master slot (the primitive/model reference after the net
 // list) is deliberately NOT extracted: it names an external library object,
 // not a hand-written name.
 function collectNames(code) {
   const out = []
   for (const l of code) {
-    const body = l.s.includes('//') ? l.s.slice(0, l.s.indexOf('//')) : l.s
+    const body = l.s
     const sm = SUBCKT_DEF.exec(body)
     if (sm) {
       out.push({ kind: 'subckt', n: l.n, name: sm[1] })
@@ -676,7 +691,18 @@ export async function runPreCheck(runDir, sessionId) {
   }
   const config = readJsonSafe(path.join(dir, 'sweep_config.json'))
   const templateName = (config && typeof config.netlist_template === 'string' && config.netlist_template) || 'template.scs'
-  const templateFile = path.join(dir, templateName)
+  // The template must live INSIDE the run directory: `../outside.scs` used to
+  // be read (and its offending lines echoed back), which let a standalone
+  // spectre_pre_check call reach any file the process can read.
+  const templateFile = path.resolve(dir, templateName)
+  const templateInside = templateFile === dir || templateFile.startsWith(dir + path.sep)
+  if (!templateInside) {
+    return {
+      ok: false,
+      errors: [`input: netlist_template must stay inside the run directory (got ${JSON.stringify(templateName)})`],
+      warnings: [], template: null, params_source: 'builtin', checks: [],
+    }
+  }
   // Parallel input load: the template text and the check-parameter chain are
   // independent reads; a missing template is an input error, not a throw — the
   // caller (the model or a managed flow) reads the structured list either way.
