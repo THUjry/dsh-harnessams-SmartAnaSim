@@ -286,11 +286,17 @@ def _check_progress(report, work_dir, points):
         report.add("warn", "progress",
                    "total_points=%d but %d NN point dir(s) on disk" % (total, len(points)))
     completed, succeeded, failed = prog.get("completed"), prog.get("succeeded"), prog.get("failed")
+    # progress files written before 2026-12-03 carry no `partial`: their
+    # completed count is then compared against the two-way split, and a
+    # partial-shaped run is only warned about when the sum is too small.
+    partial = prog.get("partial")
     if all(isinstance(v, int) for v in (completed, succeeded, failed)):
-        if completed != succeeded + failed:
+        expected = succeeded + failed + (partial if isinstance(partial, int) else 0)
+        if completed != expected:
             report.add("warn", "progress",
-                       "completed=%d != succeeded(%d) + failed(%d)"
-                       % (completed, succeeded, failed))
+                       "completed=%d != succeeded(%d) + failed(%d) + partial(%s)"
+                       % (completed, succeeded, failed,
+                          partial if isinstance(partial, int) else "n/a"))
     declared = set()
     for p in prog.get("points") or []:
         index = p.get("index") if isinstance(p, dict) else None

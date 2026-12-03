@@ -162,6 +162,23 @@ def test_missing_template_and_signals():
         W.subprocess = original
 
 
+def test_unreadable_template_still_writes_a_meta():
+    # A non-UTF-8 template raises UnicodeDecodeError inside the point runner.
+    # It must land as an error point_meta.json: an escaping exception used to
+    # leave the point "pending" forever, so the batch never went terminal.
+    with tempfile.TemporaryDirectory() as tmp:
+        make_work(tmp, template=False)
+        with open(os.path.join(tmp, "template.scs"), "wb") as f:
+            f.write("simulator lang=spectre\n// \u4e2d\u6587\n".encode("gbk"))
+        res = W.run_single_point(tmp, 0, {"x": 1}, base_config(), sys.executable)
+        assert res["status"] == "error", res
+        assert "UnicodeDecodeError" in res["error_message"], res
+        meta_path = os.path.join(tmp, "00", "point_meta.json")
+        assert os.path.isfile(meta_path)
+        with open(meta_path, encoding="utf-8") as f:
+            assert json.load(f)["status"] == "error"
+
+
 def test_main_progress_and_markers():
     def fake_point(work_dir, idx, params, config, spectre_cmd):
         meta = {
@@ -428,6 +445,7 @@ def main():
         test_timeout_extensions_take_max()
         test_resolve_spectre_cmd_both_separators()
         test_missing_template_and_signals()
+        test_unreadable_template_still_writes_a_meta()
         test_main_progress_and_markers()
         test_progress_writes_during_a_long_single_point()
         test_main_rejects_zero_max_parallel()

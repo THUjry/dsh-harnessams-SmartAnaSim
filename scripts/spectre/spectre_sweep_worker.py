@@ -180,8 +180,15 @@ def run_single_point(work_dir, idx, params, config, spectre_cmd):
     try:
         with open(template, encoding="utf-8") as f:
             text, unresolved, defaulted = build_netlist(f.read(), params)
-    except FileNotFoundError:
-        msg = "netlist template not found: %s" % template
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        # Every read/parse failure of the template is a POINT failure and must
+        # land on disk: an exception escaping here used to leave no
+        # point_meta.json, so the point stayed "pending" and the batch never
+        # reached a terminal state (2026-12-03 review).
+        if isinstance(e, FileNotFoundError):
+            msg = "netlist template not found: %s" % template
+        else:
+            msg = "netlist template unreadable (%s): %s" % (type(e).__name__, e)
         write_errlog(work_dir, msg)
         result["error_message"] = msg
         result["finished_at"] = utc_now()
@@ -459,7 +466,14 @@ def main(argv=None):
                                 "simulator": "spectre", "params": combos[i],
                                 "status": "error", "elapsed_sec": 0,
                                 "error_message": "worker exception: %s" % e,
-                                "signals": {}}
+                                "signals": {}, "finished_at": utc_now()}
+                    # belt-and-braces: a point with no on-disk meta reads as
+                    # pending forever, so the terminal fallback writes one too
+                    try:
+                        atomic_write_json(
+                            os.path.join(work_dir, point_name(i), "point_meta.json"), metas[i])
+                    except OSError:
+                        pass
                 with print_lock:
                     m = metas[i]
                     print("[sweep] %s %s %ss" % (m["point_name"], m["status"],

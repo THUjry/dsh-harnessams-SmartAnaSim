@@ -182,6 +182,10 @@ def write_progress(work_dir, names, combos, toolchain=None):
         "status": status,
         "total_points": total,
         "completed": done,
+        # partial points are neither a success nor a failure — the field exists
+        # so `completed == succeeded + failed + partial` holds (post_check and
+        # the HA poll relied on the older two-way split and mis-reported)
+        "partial": counts["partial"],
         "succeeded": counts["success"],
         "failed": counts["failure"] + counts["timeout"] + counts["error"],
         "running": counts["pending"],

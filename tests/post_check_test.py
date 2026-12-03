@@ -213,6 +213,22 @@ def test_clean_work_dir():
     assert report["issues"] == [] and report["points"]["present"] == 1
 
 
+def test_partial_points_keep_the_progress_sum_consistent():
+    # A partial point is neither success nor failure: the progress file carries
+    # it in its own field, and the sum check must include it (2026-12-03).
+    with tempfile.TemporaryDirectory() as tmp:
+        _clean_raw(os.path.join(tmp, "00", "netlist.scs.raw"))
+        _write_json(os.path.join(tmp, "00", "point_meta.json"),
+                    {"status": "partial", "signals": {}, "signals_available": []})
+        _write_json(os.path.join(tmp, "sweep_progress.json"),
+                    {"status": "failed", "total_points": 1, "completed": 1,
+                     "partial": 1, "succeeded": 0, "failed": 0,
+                     "points": [{"index": 0}]})
+        _rc, report = run_and_parse(work_dir=tmp)
+    details = [i["detail"] for i in report["issues"] if i.get("kind") == "progress"]
+    assert not any("completed=" in d for d in details), details
+
+
 def test_raw_dir_mode():
     with tempfile.TemporaryDirectory() as tmp:
         raw = os.path.join(tmp, "netlist.scs.raw")
@@ -251,6 +267,7 @@ def main():
     test_work_dir_collect_all()
     test_issue_cap()
     test_clean_work_dir()
+    test_partial_points_keep_the_progress_sum_consistent()
     test_raw_dir_mode()
     test_missing_dirs_exit_2()
     test_argparse_owns_exactly_one()
