@@ -328,7 +328,7 @@ function checkLanguage(text, raw, code, templateName) {
   for (const l of code) {
     const low = l.s.toLowerCase()
     for (const d of SPICE_DIRECTIVES) {
-      if (low === d || low.startsWith(d + ' ')) {
+      if (low === d || low.startsWith(d + ' ') || low.startsWith(d + '\t')) {
         errors.push(`format: SPICE-only directive ${d} is not valid in a Spectre netlist (line ${l.n})`)
         break
       }
@@ -683,6 +683,8 @@ function checkIdentifiers(code) {
 // ---- orchestrator --------------------------------------------------------------
 
 const dedup = (arr) => [...new Set(arr)]
+// Per-list display cap (see the orchestrator): the raw counts stay in checks[].
+const MAX_LISTED = 50
 
 export async function runPreCheck(runDir, sessionId) {
   const dir = path.resolve(String(runDir || ''))
@@ -740,12 +742,18 @@ export async function runPreCheck(runDir, sessionId) {
     const r = fn()
     return { name, ms: Date.now() - t0, errors: r.errors, warnings: r.warnings }
   })))
-  const errors = dedup(checks.flatMap((c) => c.errors))
-  const warnings = dedup(checks.flatMap((c) => c.warnings))
+  const allErrors = dedup(checks.flatMap((c) => c.errors))
+  const allWarnings = dedup(checks.flatMap((c) => c.warnings))
+  // A 100 KB template of garbage can produce thousands of one-per-line rows;
+  // past the cap the list says how many were hidden instead of flooding the
+  // model context (the counts stay in checks[]).
+  const capList = (arr, what) => (arr.length <= MAX_LISTED
+    ? arr
+    : [...arr.slice(0, MAX_LISTED), `(+${arr.length - MAX_LISTED} more ${what} not shown — fix the first ${MAX_LISTED} and re-run)`])
   return {
-    ok: errors.length === 0,
-    errors,
-    warnings,
+    ok: allErrors.length === 0,
+    errors: capList(allErrors, 'errors'),
+    warnings: capList(allWarnings, 'warnings'),
     template: templateName,
     params_source: chain.source,
     checks: checks.map((c) => ({ name: c.name, ms: c.ms, errors: c.errors.length, warnings: c.warnings.length })),
