@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Python-only coverage of the legacy gen-path companion library
-(scripts/spectre/spectre_checks.py): the kwargs range overrides, the
-chdir-based workspace config discovery, the DSH_SESSION_ID session layer,
-the template*.scs naming family, the nf_warn threshold plumbing, and one
-clean-run smoke over the full GOOD netlist. The shared netlist contract
-surface (language format, sweep presence, RCL/mult value gates, geometry
-suffixes) is owned by the JS engine's tests (tests/precheck.test.mjs) — the
-tool path never spawns this library, so the mirrored cases are not duplicated
-here (the m policy / include exemption guards below pin the python-local
-regexes against drift, not the contract).
+"""Python-only coverage of the smart-spectre grammar check library
+(skills/smart-spectre/scripts/spectre_grammar_checks.py): the kwargs range
+overrides, the chdir-based workspace config discovery, the DSH_SESSION_ID
+session layer, the template*.scs naming family, the nf_warn threshold plumbing,
+the unit helpers, and one clean-run smoke over the full GOOD netlist. The
+shared netlist contract surface (language format, sweep presence, RCL/mult
+value gates, geometry suffixes) is owned by the JS engine's tests
+(tests/precheck.test.mjs) — the tool path never runs this library, so the
+mirrored cases are not duplicated here (the m policy / include exemption guards
+below pin the local regexes against drift, not the contract).
 Run as a plain script; invoked by tests/spectre.test.mjs.
 
 Usage: python -B tests/spectre_checks_test.py
@@ -21,11 +21,11 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from common import common_workspace  # noqa: E402
-from spectre.spectre_checks import (  # noqa: E402
+sys.path.insert(0, str(ROOT / "skills" / "smart-spectre" / "scripts"))
+import spectre_grammar_checks  # noqa: E402
+from spectre_grammar_checks import (  # noqa: E402
     CheckError, IDEAL_RCL_RANGES, MULT_RANGES, check_netlist_format,
-    norm_length_si,
+    norm_count, norm_freq, norm_length_si,
 )
 
 SWEEP_PARAMS = {"r_val": ["1k", "2k", "5k"], "c_val": ["1n", "2n", "5n"]}
@@ -67,6 +67,26 @@ def test_in_range_passes():
     assert warnings == [], warnings
 
 
+def test_unit_helpers():
+    # the frequency dialect: bare number = Hz, G/M/k suffixes, the Meg alias
+    assert norm_freq("f1", "100k") == 100000
+    assert norm_freq("f1", "10Meg") == 10000000
+    assert norm_freq("f1", "10M") == 10000000
+    assert norm_freq("f1", "2.5G") == 2500000000
+    assert norm_freq("f1", 1e3) == 1000
+    # geometry keeps the suffix (a bare number means metres); counts stay
+    # positive integers
+    assert norm_length_si("l", "1.5u") == "1.5u"
+    assert norm_length_si("l", "60N") == "60n"
+    assert norm_count("nf", 3) == 3
+    for bad in (0, -1):
+        try:
+            norm_count("nf", bad)
+            raise AssertionError("count must reject %r" % (bad,))
+        except CheckError:
+            pass
+
+
 def test_rcl_ranges_override():
     t = "simulator lang=spectre\nL1 (a b) inductor l=0.5u\n"
     assert any(e.startswith("rcl:") for e in errors_of(t))
@@ -105,7 +125,7 @@ def test_check_params_config():
                 (cfg / "check_params.json").write_text(
                     raw if raw is not None else json.dumps(params), encoding="utf-8")
             os.chdir(proj)
-            common_workspace._check_params_cache.clear()
+            spectre_grammar_checks.clear_check_params_cache()
 
         # 1. absent file -> built-in defaults (fail-open)
         enter("ws_defaults")
@@ -155,7 +175,7 @@ def test_check_params_config():
         assert any(w.startswith("mult:") for w in warnings_of(t_nf64)), warnings_of(t_nf64)
     finally:
         os.chdir(base)
-        common_workspace._check_params_cache.clear()
+        spectre_grammar_checks.clear_check_params_cache()
         shutil.rmtree(scenarios, ignore_errors=True)
 
 
@@ -183,7 +203,7 @@ def test_check_params_session_layer():
                 (cfg / "sessions.json").write_text(
                     raw_sessions if raw_sessions is not None else json.dumps(sessions), encoding="utf-8")
             os.chdir(proj)
-            common_workspace._check_params_cache.clear()
+            spectre_grammar_checks.clear_check_params_cache()
 
         t_narrow = "simulator lang=spectre\nR1 (a b) resistor r=0.05\n"  # inside widened, outside default
         t_nf = "simulator lang=spectre\nM1 (d g s b) nmos l=0.15u w=1u nf=200\n"
@@ -242,7 +262,7 @@ def test_check_params_session_layer():
             else:
                 os.environ[k] = v
         os.chdir(base)
-        common_workspace._check_params_cache.clear()
+        spectre_grammar_checks.clear_check_params_cache()
         shutil.rmtree(scenarios, ignore_errors=True)
 
 
@@ -320,10 +340,11 @@ def main():
     # change the defaults under test), so run them from an empty temp dir.
     clean = tempfile.mkdtemp(prefix="hams-chk-clean-")
     old_cwd = os.getcwd()
-    common_workspace._check_params_cache.clear()
+    spectre_grammar_checks.clear_check_params_cache()
     os.chdir(clean)
     try:
         test_in_range_passes()
+        test_unit_helpers()
         test_rcl_ranges_override()
         test_non_rcl_instances_untouched()
         test_check_params_config()
@@ -333,7 +354,7 @@ def main():
         test_template_naming_family()
     finally:
         os.chdir(old_cwd)
-        common_workspace._check_params_cache.clear()
+        spectre_grammar_checks.clear_check_params_cache()
         shutil.rmtree(clean, ignore_errors=True)
     print("spectre checks tests ok")
 

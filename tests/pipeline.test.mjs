@@ -27,8 +27,8 @@ function pyFiles(dir) {
 test('pipeline scripts parse with the system python', async () => {
   const files = pyFiles(path.join(ROOT, 'scripts'))
     .concat([path.join(ROOT, 'assets', 'numfallback.py')])
-  // 10 shipped scripts (common x3, spectre x4, snp x3) + numfallback.
-  assert.ok(files.length >= 11, `expected at least 11 scripts, got ${files.length}`)
+  // 8 shipped runtime scripts (common x2, spectre x3, snp x3) + numfallback.
+  assert.ok(files.length >= 9, `expected at least 9 scripts, got ${files.length}`)
   const code = 'import ast,sys\n'
     + 'for p in sys.argv[1:]:\n'
     + '    ast.parse(open(p, encoding="utf-8").read(), p)\n'
