@@ -487,7 +487,10 @@ def parse_params_csv(path):
     meta = {}
     rows = []
     try:
-        fh = open(path, "r", encoding="utf-8")
+        # same tolerance as the touchstone/psfascii readers: a BOM or a stray
+        # non-UTF-8 byte degrades to a replacement char instead of escaping as
+        # an "unexpected failure" from the top-level handler
+        fh = open(path, "r", encoding="utf-8-sig", errors="replace")
     except OSError as e:
         raise SnpError("cannot read %s: %s" % (path, e))
     with fh:
@@ -604,6 +607,19 @@ def _m_scale_outer(a, s):
     return [[a[i][j] * s[i] * s[j] for j in range(n)] for i in range(n)]
 
 
+def _sqrt_z0(z0, n):
+    """sqrt of the first n reference impedances; a non-positive or non-finite
+    z0 is a SnpError, not the bare ValueError math.sqrt would raise (that
+    escaped the SnpError contract and surfaced as 'unexpected failure')."""
+    use = list(z0[:n]) if len(z0) >= n else [z0[0] if z0 else 50.0] * n
+    out = []
+    for v in use:
+        if not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+            raise SnpError("reference impedance must be positive and finite, got %r" % (v,))
+        out.append(math.sqrt(v))
+    return out
+
+
 def to_z(data, drop_bad=True):
     """Convert SNPData to Z-parameters. Points where the conversion is
     singular are dropped (with a warning) when drop_bad, else raise."""
@@ -611,7 +627,7 @@ def to_z(data, drop_bad=True):
         return SNPData(list(data.freq), [ [row[:] for row in m] for m in data.mats],
                        "Z", data.z0, data.source, data.fmt_desc, list(data.warnings))
     n = data.n_ports
-    sq = [math.sqrt(v) for v in data.z0[:n]] if len(data.z0) >= n else [math.sqrt(50.0)] * n
+    sq = _sqrt_z0(data.z0, n)
     freq, mats, warns = [], [], list(data.warnings)
     for k, m in enumerate(data.mats):
         try:
@@ -642,8 +658,7 @@ def z_to_s2(zmat, z0):
     # length guard, to_z's precedent: a single z0 entry (params CSV
     # 'zref=50' with n>1 ports) broadcasts to every port instead of raising
     # IndexError on sq[i]
-    sq = ([math.sqrt(v) for v in z0[:n]] if len(z0) >= n
-          else [math.sqrt(z0[0] if z0 else 50.0)] * n)
+    sq = _sqrt_z0(z0, n)
     w = [[zmat[i][j] / (sq[i] * sq[j]) for j in range(n)] for i in range(n)]
     im = _eye(n)
     return MATMUL(_msub(w, im), INV(_madd(w, im)))
