@@ -29,6 +29,10 @@ from common.common_workspace import atomic_write_json, utc_now, write_errlog
 
 PARAM_RE = re.compile(r"@@(\w+)(?::([^@]*))?@@")
 PROGRESS_PERIOD_SEC = 30
+# Cross-product ceiling: a wide value list pair used to allocate the whole
+# combination list before anyone could object (the tool face's point cap only
+# sees the count afterwards).
+MAX_COMBINATIONS = 2000
 
 # Placeholders that resolve without a sweep entry (2026-11-25 ruling): an
 # undeclared @@temperature@@ becomes 27 degC instead of literal text reaching
@@ -58,7 +62,32 @@ def generate_combinations(config):
         combos = [dict(zip(names, values)) for values in zip(*lists)]
     else:
         combos = [dict(zip(names, values)) for values in itertools.product(*lists)]
+    # a cross-product of wide value lists can exhaust memory before the tool
+    # face ever sees the count; the cap is far above any real sweep
+    if len(combos) > MAX_COMBINATIONS:
+        raise ValueError("%d combinations exceed the %d cap — narrow the value lists "
+                         "or split the scan into layers" % (len(combos), MAX_COMBINATIONS))
     return names, combos
+
+
+# SI suffixes for a literal that would otherwise print as `1e-15` — the
+# pre-check bans scientific notation in a netlist, and str(1e-15) produced it.
+_SI_STEPS = [("t", 1e12), ("g", 1e9), ("meg", 1e6), ("k", 1e3), ("", 1.0),
+             ("m", 1e-3), ("u", 1e-6), ("n", 1e-9), ("p", 1e-12), ("f", 1e-15)]
+
+
+def literal_value(val):
+    """A netlist-safe literal: floats that str() renders in scientific
+    notation are re-rendered with an SI suffix."""
+    if not isinstance(val, float):
+        return str(val)
+    text = str(val)
+    if "e" not in text and "E" not in text:
+        return text
+    for suf, fac in _SI_STEPS:
+        if abs(val) >= fac:
+            return "%g%s" % (val / fac, suf)
+    return text
 
 
 def build_netlist(text, params):
@@ -84,13 +113,13 @@ def build_netlist(text, params):
         else:
             val = params[name]
         try:
-            return format(val, fmt) if fmt else str(val)
+            return format(val, fmt) if fmt else literal_value(val)
         except (ValueError, TypeError) as e:
-            # degraded substitution is still str(val), but say so: a bad
+            # degraded substitution is still the literal, but say so: a bad
             # format spec used to pass completely silently
             print("[sweep] warning: format spec %r on %s failed (%s); "
                   "substituting str() value" % (fmt, name, e), file=sys.stderr)
-            return str(val)
+            return literal_value(val)
 
     return PARAM_RE.sub(repl, text), unresolved, defaulted
 
