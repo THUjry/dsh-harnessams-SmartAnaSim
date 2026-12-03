@@ -16,7 +16,9 @@
 //     so the walk stops there: a branch breaks the lineage. Session stores
 //     (sessions.json) stay keyed by user-visible sessions only.
 //   - inheritsSessionState: per-session activation state (guide gates) is a
-//     declaration-level fact. A SEEDED subagent inherits its parent's log
+//     declaration-level fact. (The guide gate it served was retired with the
+//     snp gate in 2026-12-01: no live caller today — it stays for the
+//     byte-identical twin contract and a future declaration-scoped state.) A SEEDED subagent inherits its parent's log
 //     prefix, so a state an ancestor already earned (a guide doc read) is
 //     reflected in the child's declarations too — the walk continues only
 //     while every child link is seeded. A non-seeded subagent must earn the
