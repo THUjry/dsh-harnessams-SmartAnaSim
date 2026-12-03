@@ -42,6 +42,22 @@ test('every scheme keeps the text-first shape (blocks only, no file artifacts)',
   }
 })
 
+test('argument values are escaped, and a control character is refused', async () => {
+  // a quote in a lib name must not close the SKILL string literal
+  const quotes = await run(exportTool, { lib: 'lib"x', cell: 'amp', scheme: 'plain_skill' })
+  assert.equal(quotes.ok, true)
+  assert.ok(skillOf(quotes.schemes[0]).includes('lib\\"x'), skillOf(quotes.schemes[0]))
+  // a shell-hostile run dir is single-quoted in the shell block
+  const spaced = await run(exportTool, { lib: 'l', cell: 'c', run_dir: '/tmp/a b', scheme: 'cdlout' })
+  assert.equal(spaced.ok, true)
+  assert.ok(shellOf(spaced.schemes[0]).includes(`mkdir -p '/tmp/a b'`), shellOf(spaced.schemes[0]))
+  // a newline would break out of the heredoc: refused outright (fail-loud)
+  await assert.rejects(
+    run(importTool, { netlist_file: 'a.scs\nEOF\necho pwned' }),
+    /single-line/,
+  )
+})
+
 test('export without scheme lists all four routes in order', async () => {
   const result = await run(exportTool, { lib: 'lib0', cell: 'amp' })
   assert.equal(result.operation, 'export')

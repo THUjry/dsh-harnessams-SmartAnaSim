@@ -59,7 +59,26 @@ const HEADLESS_SKILL_NOTE = 'Headless SKILL carrier (IC618-verified): `virtuoso 
 
 function ph(value, placeholder) {
   // Fill a command placeholder from the argument, or keep a visible <...>.
-  return value && String(value).trim() ? String(value).trim() : placeholder
+  // Values land in shell blocks and SKILL string literals: a control character
+  // (newline above all) could break out of a heredoc or a string, so it is
+  // refused outright (2026-12-03 review).
+  const raw = value && String(value).trim() ? String(value).trim() : placeholder
+  if (/[\u0000-\u001f]/.test(raw)) {
+    throw new Error('command arguments must be single-line (control characters are refused)')
+  }
+  return raw
+}
+
+// A value inside a SKILL "string literal": backslash and the quote escape.
+const sk = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+
+// A value inside a shell block: single-quote everything that is not a plain
+// word (the same shape as the host plugin's shq).
+const sq = (s) => {
+  const t = String(s)
+  // a leftover placeholder is documentation, not a shell word: keep it bare
+  if (/^<[^<>]*>$/.test(t)) return t
+  return /^[A-Za-z0-9_@%+=:,./\\-]+$/.test(t) ? t : `'${t.replace(/'/g, `'\\''`)}'`
 }
 
 function cellFromNetlist(netlistFile) {
@@ -92,12 +111,12 @@ function importParamScheme(args) {
     '# <install>/tools/dfII/samples/spiceIn/param.il.',
     'cat > spiceIn.il <<\'EOF\'',
     'spiceInParams = list(nil',
-    `  'netlistFile    "${netlistFile}"`,
-    `  'outputLib      "${outputLib}"`,
-    `  'language       "${language}"`,
-    `  'refLibList     "${reflibList}"`,
-    `  'devMapFile     "${devmapFile}"`,
-    `  'conn2schArgs   "${conn2schArgs}"`,
+    `  'netlistFile    "${sk(netlistFile)}"`,
+    `  'outputLib      "${sk(outputLib)}"`,
+    `  'language       "${sk(language)}"`,
+    `  'refLibList     "${sk(reflibList)}"`,
+    `  'devMapFile     "${sk(devmapFile)}"`,
+    `  'conn2schArgs   "${sk(conn2schArgs)}"`,
     ')',
     'EOF',
     'spiceIn -param spiceIn.il',
@@ -137,8 +156,8 @@ function importCliScheme(args) {
   const text = [
     '# Battle-tested standalone form (full place and route). Run from a directory',
     '# whose cds.lib defines the output library and every referenced library.',
-    `spiceIn -netlistFile ${netlistFile} -outputLib ${outputLib} -language ${language} \\`,
-    `        -reflibList "${reflibList}" -devmapFile ${devmapFile}`,
+    `spiceIn -netlistFile ${sq(netlistFile)} -outputLib ${sq(outputLib)} -language ${sq(language)} \\`,
+    `        -reflibList "${reflibList.replace(/"/g, '')}" -devmapFile ${sq(devmapFile)}`,
   ].join('\n')
   return scheme(
     'cli',
@@ -178,9 +197,9 @@ function importPlainSkillScheme(args) {
     ';; live on IC618; only the conn2Sch place-only keyword is still unverified',
     ';; (see `conn2sch -h` before relying on it).',
     `let( (lib cell tb nlv schem pinl symcv tbcv master inst rc)`,
-    `  lib  = "${lib}"`,
-    `  cell = "${cell}"`,
-    `  tb   = "${tb}"`,
+    `  lib  = "${sk(lib)}"`,
+    `  cell = "${sk(cell)}"`,
+    `  tb   = "${sk(tb)}"`,
     '  nlv  = "netlist_tmp"',
     `  ;; 1/${n} netlist view -> schematic`,
     '  rc = errset(progn(',
@@ -257,7 +276,7 @@ function exportSiScheme(args) {
   const runDir = ph(args.run_dir, '<run_dir>')
   const siEnv = ph(args.si_env, '<minted>/si.env')
   const shell = [
-    `mkdir -p ${runDir} && cp ${siEnv} ${runDir}/si.env && cd ${runDir}`,
+    `mkdir -p ${sq(runDir)} && cp ${sq(siEnv)} ${sq(runDir)}/si.env && cd ${sq(runDir)}`,
     'si -batch -cdslib <cds.lib> -command nl',
     '# Spectre must use `nl` (-command netlist gives OSSHNL-510); HSPICE/auCdl',
     '# use -command netlist. Product: <run_dir>/netlist — a pure circuit netlist',
@@ -268,7 +287,7 @@ function exportSiScheme(args) {
     ';; reusable for the same lib/cell/view/simulator combo. Hand-writing the shared',
     ';; field family is now verified live — via the auCdl route, see the cdlout',
     ';; scheme; a mint or a known-good template remains the safest source):',
-    `simInitEnvWithArgs("${runDir}" "${lib}" "${cell}" "${view}" "spectre" nil)`,
+    `simInitEnvWithArgs("${sk(runDir)}" "${sk(lib)}" "${sk(cell)}" "${sk(view)}" "spectre" nil)`,
   ].join('\n')
   return scheme(
     'si',
@@ -304,19 +323,19 @@ function exportOceanScheme(args) {
       const parts = entry.split(/\s+/)
       const p = parts[0] ?? '<models.scs>'
       const s = parts[1] ?? '<section>'
-      return `modelFile(list("${p}" "${s}"))`
+      return `modelFile(list("${sk(p)}" "${sk(s)}"))`
     })
   const ocn = [
     ';; pre-check pass (verified self-heal): a freshly imported cell that never went',
     ';; through schCheck + dbSave fails createNetlist with OSSHNL-109 then 514 — open,',
     ';; check, save, close first. Harmless on already-clean cells.',
-    `cv = dbOpenCellViewByType("${lib}" "${cell}" "${view}" "schematic" "a")`,
+    `cv = dbOpenCellViewByType("${sk(lib)}" "${sk(cell)}" "${sk(view)}" "schematic" "a")`,
     'schCheck(cv)',
     'dbSave(cv)',
     'dbClose(cv)',
     'printf("PRECHECK_DONE\\n")',
     'simulator(\'spectre)',
-    `design("${lib}" "${cell}" "${view}")`,
+    `design("${sk(lib)}" "${sk(cell)}" "${sk(view)}")`,
     ...(modelLines.length ? modelLines : []),
     'createNetlist(?recreateAll t)',
     'printf("EXPORT_DONE\\n")',
@@ -335,7 +354,7 @@ function exportOceanScheme(args) {
       + 'artifacts) — never browse PDK or model-library directories.')
   }
   const shell = [
-    `mkdir -p ${runDir} && cd ${runDir}`,
+    `mkdir -p ${sq(runDir)} && cd ${sq(runDir)}`,
     'cat > export.ocn <<\'EOF\'',
     ocn,
     'EOF',
@@ -385,14 +404,14 @@ function exportCdloutScheme(args) {
     '# CDL/LVS-vocabulary export as a lightweight CLI (verified live, IC618): the',
     '# si batch translator with a hand-built si.env whose simulator is auCdl — full',
     '# device coverage, no Virtuoso process, seconds to run.',
-    `mkdir -p ${runDir} && cd ${runDir}`,
+    `mkdir -p ${sq(runDir)} && cd ${sq(runDir)}`,
     'cat > si.env <<\'EOF\'',
-    `simLibName = "${lib}"`,
-    `simCellName = "${cell}"`,
-    `simViewName = "${view}"`,
-    `simRunDir = "${runDir}"`,
+    `simLibName = "${sk(lib)}"`,
+    `simCellName = "${sk(cell)}"`,
+    `simViewName = "${sk(view)}"`,
+    `simRunDir = "${sk(runDir)}"`,
     'simSimulator = "auCdl"',
-    `hnlNetlistFileName = "${cell}.cdl"`,
+    `hnlNetlistFileName = "${sk(cell)}.cdl"`,
     'simViewList = \'("auCdl" "schematic" "symbol")',
     'simStopList = \'("auCdl")',
     'simNetlistHier = t',
@@ -439,14 +458,14 @@ function exportPlainSkillScheme(args) {
       const parts = entry.split(/\s+/)
       const p = parts[0] ?? '<models.scs>'
       const s = parts[1] ?? '<section>'
-      return `modelFile(list("${p}" "${s}"))`
+      return `modelFile(list("${sk(p)}" "${sk(s)}"))`
     })
   const text = [
     ';; Spectre netlist export straight in an open CIW. OCEAN commands are SKILL',
     ';; evaluated in the live CIW (ADE/OCEAN loaded in that session) — no si.env',
     ';; mint, no headless startup, no log interlock.',
     'simulator(\'spectre)',
-    `design("${lib}" "${cell}" "${view}")`,
+    `design("${sk(lib)}" "${sk(cell)}" "${sk(view)}")`,
     ...(modelLines.length ? modelLines : []),
     'createNetlist(?recreateAll t)',
     'printf("EXPORT_DONE — netlist path reported above\\n")',
