@@ -48,7 +48,7 @@ Device-value sourcing: parameters a Virtuoso property form auto-computes (diffus
 
 ### The optional gen-script path (legacy)
 
-Projects that prefer scripted assembly may still ship `script/analysis/gen_*.py` and run it directly (project root as cwd, `--out` forwarded) to emit the same `template*.scs` + `sweep_config.json` pairs; `scripts/spectre/spectre_checks.py` keeps the same check contract for that path, and whatever it emits still passes through `spectre_pre_check` at submit time.
+Projects that prefer scripted assembly may still ship `script/analysis/gen_*.py` and run it directly (project root as cwd, `--out` forwarded) to emit the same `template*.scs` + `sweep_config.json` pairs. The old `scripts/spectre/spectre_checks.py` companion is gone: a gen script that wants to pre-check imports this skill's self-contained `scripts/spectre_grammar_checks.py` (stdlib only, no runtime-tree import), and whatever it emits still passes through `spectre_pre_check` at submit time.
 
 ## Run-directory contract (what the worker writes)
 
