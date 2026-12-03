@@ -55,6 +55,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -225,9 +226,13 @@ def run_single_point(work_dir, idx, params, config, spectre_cmd):
             # start_new_session puts csh AND its wrapped Spectre in one process
             # group (ignored on Windows, where the csh wrapper never runs) so a
             # timeout can kill the tree, not just the wrapper
-            proc = subprocess.Popen(["csh", "-c", "source %s; %s" % (cshrc, " ".join(cmd))],
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                    text=True, cwd=pdir, start_new_session=True)
+            # quoted per token: an unquoted path with a space (or a spectre arg
+            # like `[1:0]`) used to be re-split / glob-expanded by csh
+            proc = subprocess.Popen(
+                ["csh", "-c", "source %s; exec %s" % (
+                    shlex.quote(cshrc), " ".join(shlex.quote(a) for a in cmd))],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, cwd=pdir, start_new_session=True)
         else:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     text=True, cwd=pdir, start_new_session=True)
