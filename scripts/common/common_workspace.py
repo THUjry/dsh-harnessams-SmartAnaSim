@@ -46,7 +46,7 @@ def write_errlog(work_dir, message):
 # "mult": {"nf": [lo, hi], "m": [...]}, "nf_warn": int, "unit_check": bool}.
 # The task
 # sidebar's check sub-view writes it under <workspace>/.harnessams/; the check
-# faces (spectre_pre_check tool, spectre_checks.py) read it as their default
+# faces (spectre_pre_check tool, spectre_grammar_checks.py reference impl) read it as their default
 # source of bounds/switches. Legacy bias_check / strict_includes keys are
 # ignored on read (removed 2026-11-25 with their check families).
 CHECK_PARAMS_DEFAULTS = {

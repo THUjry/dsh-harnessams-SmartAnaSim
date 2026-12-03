@@ -33,7 +33,8 @@
 // reference for this package's own surface: netlist/template format, the
 // sweep_config contract, the assembly checks, and companion pages for the
 // worker, the analysis scripts, S-parameter flows, cascade stitching and the
-// PSS variant. Registered fail-open below, like the tool face.
+// PSS variant. Registration is eager and fail-loud: a broken tool definition is
+// a development-time error and aborts apply() instead of half-registering.
 import z from '@deepseek-ai/schemastery'
 import { registerTools } from './tool.js'
 import { spectreTools } from './tools/spectre.js'

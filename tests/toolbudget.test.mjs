@@ -2,6 +2,9 @@
 // tool as {name, description, parameters} and the context meter prices exactly
 // that JSON at ceil(chars/4), so these budgets pin the fixed per-request
 // overhead a tool adds to every step of a session.
+// The numbers are deliberately PINNED to the current cost, not to a slack
+// ceiling: the intent is "grew = red". Adding a parameter or a sentence means
+// updating its budget in the same commit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { toolDefinitions } from '../src/index.js'

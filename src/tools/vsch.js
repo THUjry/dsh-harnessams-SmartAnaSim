@@ -513,6 +513,12 @@ function assemble(operation, requested, builders, order, args) {
   }
 }
 
+// NOTE on paths: netlist_file / devmap_file / run_dir / si_env name files on
+// the VIRTUOSO HOST, not on this machine. They are deliberately NOT anchored to
+// the session workspace (unlike every other tool in this package): the text is
+// pasted into a shell/SKILL session over there, so a project-relative rewrite
+// would point at the wrong machine. Validation is escaping-only (ph/sk/sq), not
+// filesystem resolution.
 export function vschTools() {
   return [
     {
