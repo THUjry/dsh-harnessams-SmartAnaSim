@@ -22,6 +22,18 @@ import ade_read_setup as m  # noqa: E402
 
 FAILURES = []
 
+try:  # pytest collection: the script-style helpers take the directory as a
+    # parameter, which pytest otherwise mistakes for an unknown fixture (the
+    # standalone `python -B tests/ade_read_test.py` path supplies it in main()).
+    import pytest
+
+    @pytest.fixture
+    def tmp():
+        with tempfile.TemporaryDirectory() as d:
+            yield Path(d)
+except ImportError:
+    pass
+
 
 def check(label, condition, detail=""):
     if condition:
