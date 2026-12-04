@@ -1,3 +1,5 @@
+![HarnessAMS：工程师坐在车厢里，机器人驾车，两匹马 —— LLM 与 EDA TOOLS —— 出力拉车](cover.png)
+
 # HarnessAMS-SmartAnaSim
 
 **中文** | [English](README.md)

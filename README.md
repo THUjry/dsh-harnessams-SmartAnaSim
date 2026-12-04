@@ -1,3 +1,5 @@
+![HarnessAMS: the engineer rides in the carriage while the robot drives, and two horses — LLM and EDA TOOLS — pull the load](cover.png)
+
 # HarnessAMS-SmartAnaSim
 
 [Chinese](README-zh.md) | **English**
