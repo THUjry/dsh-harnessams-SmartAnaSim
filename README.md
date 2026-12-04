@@ -1,4 +1,4 @@
-![HarnessAMS: the engineer rides in the carriage while the robot drives, and two horses — LLM and EDA TOOLS — pull the load](cover.png)
+![HarnessAMS: the engineer rides in the carriage while the robot drives, and two horses — LLM and EDA TOOLS — pull the load](docs/images/cover.png)
 
 # HarnessAMS-SmartAnaSim
 
