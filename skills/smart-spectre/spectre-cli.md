@@ -103,6 +103,10 @@ Before a point is killed, two one-shot deadline extensions may fire: a `Waiting 
 
 `0` = all points success/partial; `1` = some point failed; `2` = startup / config / template / executable error (see `errlog.txt`). The worker always re-runs every combination and overwrites point dirs — there is no resume; guarding a directory against accidental re-runs is the caller's business.
 
+## Binary PSF is unreadable — ask before rerunning as psfascii
+
+Every parser here — `spectre_psf_parse.py` below, the sweep worker's metrics, `snp_read` — reads psfascii text only; a binary-PSF raw directory fails with `no PSF ASCII data in ... (binary PSF? use output_format=psfascii)`. When the user asks to read results that exist only as binary PSF, do not try to decode the files: state that they are unreadable, then — with the user's consent — rerun Spectre with `-format psfascii` (a sweep keeps the worker's `output_format: "psfascii"` default). `spectre.out` is the log, not the data: it reads directly and carries warnings, but no curves. Ask first whether an older psfascii run of the same netlist already exists — a rerun can be expensive — and never rerun unilaterally.
+
 ## Analysis scripts (direct python usage)
 
 The scripts tree (resolve `../scripts/...` against this skill's base directory) is self-contained: every script sets up its own imports, numpy is optional (`assets/numfallback.py` is the pure-stdlib fallback), and plain `python` runs them from anywhere. The `snp/` scripts belong to the `snp_*` tools' own descriptions and are not covered here.

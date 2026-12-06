@@ -1,7 +1,7 @@
 ---
 name: smart-spectre
 description: >
-  Command-line Spectre runs, sweeps — the spectre-cli page (direct runs, write/pre-check layer, sweep worker, sweep_config schema, psf analysis, cascade assembly), spectre-grammar (netlist syntax, AC, sp paramtype=yz, PSS, HB), two Virtuoso round-trip pages, pcell-cdf-call (headless PDK CDF callbacks), and ade-setup-read (ADE XL / Maestro setups read from disk, no Virtuoso). Trigger on spectre netlist format, sweeps, command-line simulation, PDK CDF parameters, or reading an existing ADE setup.
+  Command-line Spectre runs, sweeps — the spectre-cli page (direct runs, write/pre-check layer, sweep worker, sweep_config schema, psf analysis (psf unreadable, rerun as psfascii), cascade assembly), spectre-grammar (netlist syntax, AC, sp paramtype=yz, PSS, HB), two Virtuoso round-trip pages, pcell-cdf-call (headless PDK CDF callbacks), and ade-setup-read (ADE XL/Maestro from disk, no Virtuoso). Trigger on spectre netlist format, sweeps, CLI simulation, PDK CDF parameters, or reading ADE setups.
 ---
 
 # smart-spectre — pure command-line Spectre simulation & parameter sweeps
