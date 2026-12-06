@@ -4,7 +4,9 @@
 
 [Chinese](README-zh.md) | **English**
 
-> Simulator tools, pure and standalone — Spectre netlist pre-check (format/value validation for hand-written run directories), S-parameter reading/extraction, Virtuoso schematic interaction (command/SKILL-text assembly for the netlist <-> OA round trip), and on-demand post-run data-integrity diagnostics. No other plugin is required: the sweep worker and the analysis scripts under `scripts/` run with plain python, and the bundled `smart-spectre` skill documents the whole configuration surface (the HarnessAMS suite drives the same workers through its own managed batch channel, with the workspace `sim_scripts_dir` pointing at this package's `scripts/` tree). npm package `dsh-harnessams-smart-ana-sim`, row id `harnessams-smart-ana-sim`. Install paths and the compatibility matrix live in the top-level `HarnessAMS` repo. This repo's docs describe the current implementation only; development history lives in the root HarnessAMSproject repo's stage chronicle.
+> SmartAnaSim implements the CLI-ification of EDA tools and provides direct computation on data formats such as sNp. Its main functions: gate netlists before a run, handle S-parameters, assemble schematic round-trip commands, diagnose run data on demand — plus a directly runnable sweep worker and parsing scripts, and the bundled configuration skill. Pure tools, usable standalone.
+>
+> No other plugin is required: the sweep worker and the analysis scripts under `scripts/` run with plain python, and the bundled `smart-spectre` skill documents the whole configuration surface (the HarnessAMS suite drives the same workers through its own managed batch channel, with the workspace `sim_scripts_dir` pointing at this package's `scripts/` tree). npm package `dsh-harnessams-smart-ana-sim`, row id `harnessams-smart-ana-sim`. Install paths and the compatibility matrix live in the top-level `HarnessAMS` repo. This repo's docs describe the current implementation only; development history lives in the root HarnessAMSproject repo's stage chronicle.
 
 ## Tool surface (6)
 

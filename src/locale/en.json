@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "HarnessAMS-SmartAnaSim",
+    "description": "SmartAnaSim implements the CLI-ification of EDA tools and provides direct computation on data formats such as sNp. Its main functions: gate netlists before a run, handle S-parameters, assemble schematic round-trip commands, diagnose run data on demand — plus a directly runnable sweep worker and parsing scripts, and the bundled configuration skill. Pure tools, usable standalone."
+  }
+}

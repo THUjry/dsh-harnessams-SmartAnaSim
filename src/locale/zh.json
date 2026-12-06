@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "HarnessAMS-SmartAnaSim",
+    "description": "SmartAnaSim实现了对 EDA 工具的CLI化改造，并提供了对snp等数据格式的直接计算功能。主要功能为：运行前把关网表、处理 S 参数、拼装原理图往返命令、按需诊断运行数据——另附可直接运行的扫描 worker 与解析脚本，以及随包的配置技能。纯工具、可单独安装。"
+  }
+}

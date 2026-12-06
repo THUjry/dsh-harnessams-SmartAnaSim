@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.js",
     "./package.json": "./package.json",
-    "./cordis.patch.yml": "./cordis.patch.yml"
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./src/locale/*.json"
   },
   "files": [
     "src/",
