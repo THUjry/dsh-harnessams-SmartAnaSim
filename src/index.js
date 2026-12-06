@@ -42,6 +42,7 @@ import { snpTools } from './tools/snp.js'
 import { vschTools } from './tools/vsch.js'
 import { postTools } from './tools/post.js'
 import { registerSkills } from './skills.js'
+import { configurePython, pythonFallback, SERVICE_NAME } from './py.js'
 
 export const name = 'dsh-harnessams-smart-ana-sim'
 // skills must be declared alongside tools, and the subagent identity policy
@@ -58,6 +59,7 @@ export const Config = z.object({
   snp: z.boolean().default(true).description('Register the snp_* tool family (Touchstone reading / device extraction).'),
   vsch: z.boolean().default(true).description('Register the gen_vsch_* tool family (Virtuoso schematic import/export command assembly).'),
   post: z.boolean().default(true).description('Register the post_check tool (on-demand simulation-data integrity diagnostics).'),
+  python_path: z.string().default('').description('Absolute path to the python executable that runs the packaged scripts on this host (e.g. /usr/bin/python3); empty = the system python.'),
 })
 
 export function toolDefinitions(ctx = {}, config = {}) {
@@ -70,6 +72,10 @@ export function toolDefinitions(ctx = {}, config = {}) {
 }
 
 export function apply(ctx, config) {
+  configurePython(config?.python_path)
+  // the suite's one python resolver: HarnessAMS reads it for every spawn it
+  // makes on the host (optional — a ctx without provide still mounts)
+  if (typeof ctx.provide === 'function') ctx.provide(SERVICE_NAME, { pythonFallback })
   ctx.effect(() => {
     const names = registerTools(ctx, toolDefinitions(ctx, config))
     if (ctx.logger?.info) ctx.logger.info('[smart-ana-sim] registered %d tools', names.size)

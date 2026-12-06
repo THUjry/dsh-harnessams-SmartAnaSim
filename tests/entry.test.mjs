@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { name, inject, apply, toolDefinitions, Config } from '../src/index.js'
+import { configurePython } from '../src/py.js'
 import { compileParameters, makeTool } from '../src/tool.js'
 import { registerSkills } from '../src/skills.js'
 
@@ -62,7 +63,26 @@ test('Config is a real schemastery schema (cordis resolveConfig requires ~standa
   assert.equal(typeof Config?.['~standard']?.validate, 'function')
   const resolved = Config['~standard'].validate({})
   assert.equal(resolved.issues, undefined)
-  assert.deepEqual(resolved.value, { spectre: true, snp: true, vsch: true, post: true })
+  assert.deepEqual(resolved.value, { spectre: true, snp: true, vsch: true, post: true, python_path: '' })
+})
+
+test('apply publishes the one python resolver as the dshSmartAnaSim service', async () => {
+  const provided = []
+  // the configured path is node, not a python: it must be refused loud
+  apply({
+    effect: (fn) => { fn() },
+    tools: { register: () => {} },
+    provide: (name, value) => { provided.push({ name, value }); return () => {} },
+  }, { python_path: process.execPath })
+  assert.equal(provided.length, 1)
+  assert.equal(provided[0].name, 'dshSmartAnaSim')
+  await assert.rejects(provided[0].value.pythonFallback(), /python_path does not point to a runnable python/)
+  configurePython('')
+  // a ctx without provide (an embed, a test harness) still mounts every tool
+  const registered = []
+  apply({ effect: (fn) => { fn() }, tools: { register: (t) => registered.push(t.name) } })
+  assert.deepEqual(registered.sort(), EXPECTED)
+  configurePython('')
 })
 
 test('schemastery ships as a runtime dependency (installed bundles do not get devDependencies)', async () => {
