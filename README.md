@@ -6,7 +6,7 @@
 
 > SmartAnaSim implements the CLI-ification of EDA tools and provides direct computation on data formats such as sNp. Its main functions: gate netlists before a run, handle S-parameters, assemble schematic round-trip commands, diagnose run data on demand — plus a directly runnable sweep worker and parsing scripts, and the bundled configuration skill. Pure tools, usable standalone.
 >
-> No other plugin is required: the sweep worker and the analysis scripts under `scripts/` run with plain python, and the bundled `smart-spectre` skill documents the whole configuration surface (the HarnessAMS suite drives the same workers through its own managed batch channel, with the workspace `sim_scripts_dir` pointing at this package's `scripts/` tree). npm package `dsh-harnessams-smart-ana-sim`, row id `harnessams-smart-ana-sim`. Install paths and the compatibility matrix live in the top-level `HarnessAMS` repo. This repo's docs describe the current implementation only; development history lives in the root HarnessAMSproject repo's stage chronicle.
+> No other plugin is required: the sweep worker and the analysis scripts under `scripts/` run with python (the configured `python_path`, else the system python), and the bundled `smart-spectre` skill documents the whole configuration surface (the HarnessAMS suite drives the same workers through its own managed batch channel, with the workspace `sim_scripts_dir` pointing at this package's `scripts/` tree). npm package `dsh-harnessams-smart-ana-sim`, row id `harnessams-smart-ana-sim`. Install paths and the compatibility matrix live in the top-level `HarnessAMS` repo. This repo's docs describe the current implementation only; development history lives in the root HarnessAMSproject repo's stage chronicle.
 
 ## Tool surface (6)
 
@@ -55,7 +55,7 @@ src/
   tool.js                  parameter DSL -> valid JSON Schema compiler + validation
   skills.js                bundled-skill registration (resourceBase = the skill dir)
   subagent.js              shared subagent identity/state policy (byte-mirrored with HarnessAMS)
-  py.js                    python spawn channel, script paths, error text
+  py.js                    the one python resolver (pythonFallback), python spawn channel, script paths, error text
   precheck.js              the JS netlist pre-check engine (chain + families)
   tools/
     spectre.js  snp.js  vsch.js  post.js
@@ -79,7 +79,7 @@ tests/                     node:test suite + Python worker/PSF/post_check self-t
                            (see the Test map below)
 ```
 
-Every script filename carries its family prefix; scripts are plain files spawned by the Node channel (no build step, system Python only). Cross-directory imports add `scripts/` to `sys.path` and use `from common.… import …`.
+Every script filename carries its family prefix; scripts are plain files spawned by the Node channel under the one python resolver (no build step: the `python_path` config, else the system python). Cross-directory imports add `scripts/` to `sys.path` and use `from common.… import …`.
 
 ## Test map
 
@@ -87,13 +87,13 @@ Every functional area maps to its test files (file-level; the suites run with ba
 
 | Functional area | Tests |
 |---|---|
-| Plugin entry: 6-tool registration, JSON-Schema compilation, family toggles | `tests/entry.test.mjs` |
+| Plugin entry: 6-tool registration, JSON-Schema compilation, family toggles, the `python_path` config and the published resolver service | `tests/entry.test.mjs` |
 | Model tool-definition token budget (per-tool cap over name/description/parameters) | `tests/toolbudget.test.mjs` |
 | `spectre_pre_check` engine (five families: format/sweep/value/reserved/identifiers, check-params chain, session resolution) | `tests/precheck.test.mjs` |
 | `snp_read` / `snp_extract` tool faces + numeric suites | `tests/snp.test.mjs` (mounting `tests/snp_common_test.py`, `tests/snp_extract_test.py`) |
 | `gen_vsch_import` / `gen_vsch_export` scheme contracts | `tests/vsch.test.mjs` |
 | `post_check` tool face + collect-all diagnostics | `tests/post.test.mjs` (mounting `tests/post_check_test.py`) |
-| Python self-test mounts (worker, psf parse, the grammar-page companion checks) + sessionEnv identity | `tests/spectre.test.mjs` (mounting `tests/spectre_worker_test.py`, `tests/psf_parse_test.py`, `tests/spectre_checks_test.py` — the last one exercises the skill's `spectre_grammar_checks.py`) |
+| Python self-test mounts (worker, psf parse, the grammar-page companion checks) + the python resolver and sessionEnv identity | `tests/spectre.test.mjs` (mounting `tests/spectre_worker_test.py`, `tests/psf_parse_test.py`, `tests/spectre_checks_test.py` — the last one exercises the skill's `spectre_grammar_checks.py`) |
 | `result_examples` physics-anchor self-test (27 anchors over the five per-analysis parsers) | `tests/result_example_test.mjs` (mounting `tests/result_example_test.py`) |
 | Shipped-script census + family filename prefix convention | `tests/pipeline.test.mjs` |
 | Subagent identity walk + byte-identity mirror guard | `tests/subagent.test.mjs` (the policy file is shared verbatim with the HarnessAMS repo) |
@@ -102,7 +102,7 @@ Every functional area maps to its test files (file-level; the suites run with ba
 
 ## Workspace convention
 
-The family-level `harnessams.json` walker is retired (D-002): configuration lives per project at `<project>/.harnessams/workspace_config.json`, and nothing reads `harnessams.json` anymore. This package's remaining config face is `spectre_cmd`, resolved as the `--spectre-cmd` argument > the run's `sweep_config.json` `spectre_cmd` > `PATH`; PDK paths live in assembly-layer configuration only; the project's `workspace.sim_scripts_dir` is consumed by the HarnessAMS suite's batch channel — a fresh project records the package install location as its scripts root, a config-explicit project-local root heals lazily, and legacy projects keep their explicit values.
+The family-level `harnessams.json` walker is retired (D-002): configuration lives per project at `<project>/.harnessams/workspace_config.json`, and nothing reads `harnessams.json` anymore. This package's config faces are `python_path` (an absolute python executable; empty keeps the system python) and `spectre_cmd`, resolved as the `--spectre-cmd` argument > the run's `sweep_config.json` `spectre_cmd` > `PATH`; PDK paths live in assembly-layer configuration only; the project's `workspace.sim_scripts_dir` is consumed by the HarnessAMS suite's batch channel — a fresh project records the package install location as its scripts root, a config-explicit project-local root heals lazily, and legacy projects keep their explicit values.
 
 ## Tool family toggles
 
@@ -115,11 +115,12 @@ Each family registers only when its DSH plugin-config switch is not explicitly `
   "spectre": true,
   "snp": true,
   "vsch": true,
-  "post": true
+  "post": true,
+  "python_path": ""
 }
 ```
 
-The schema is `@deepseek-ai/schemastery` (a runtime `dependencies` entry — installed bundles do not get devDependencies; the official `tool-fs` plugin uses the same per-tool boolean-config pattern).
+`python_path` is a string — an absolute python executable; empty keeps the system python (`python`, else `python3`). A relative path, or one that does not start, is an error and never drops to `PATH`; a change hot-swaps the plugin like the toggles. The schema is `@deepseek-ai/schemastery` (a runtime `dependencies` entry — installed bundles do not get devDependencies; the official `tool-fs` plugin uses the same per-tool boolean-config pattern).
 
 ## Spectre channel
 
