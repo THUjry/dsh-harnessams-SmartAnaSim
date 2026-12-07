@@ -19,8 +19,9 @@
     "icon.png",
     "cordis.patch.yml",
     "!**/__pycache__",
-    "!**/*.pyc"
-  ],
+    "!**/*.pyc",
+    "!src/AGENTS.md"
+    ],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
