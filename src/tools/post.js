@@ -6,7 +6,7 @@
 // exactly-one rule included) and every classification lives in the Python
 // layer. Not part of the routine pipeline: the tool description carries the
 // call-only-when-results-look-wrong posture. Pure tool surface: no UI.
-import { runPython, sessionEnv, cliError } from '../py.js'
+import { runPython, cliError } from '../py.js'
 import { anchorPath, projectAnchor } from '../anchor.js'
 
 export function postTools(ctx = {}) {
@@ -33,7 +33,7 @@ export function postTools(ctx = {}) {
         try {
           // a big sweep's collect-all scan is not a 2-minute job on a cold
           // filesystem: give it the same ceiling the other long tools use
-          ;({ stdout } = await runPython('spectre/spectre_post_check.py', argv, 300_000, { env: sessionEnv(exec, ctx), signal: exec?.signal }))
+          ;({ stdout } = await runPython('spectre/spectre_post_check.py', argv, 300_000, { signal: exec?.signal }))
         } catch (e) {
           // argparse usage errors (neither/both dirs) and IO failures land here
           throw new Error(`post_check failed: ${cliError(e)}`)

@@ -11,7 +11,7 @@ import { toolDefinitions } from '../src/index.js'
 import { makeTool } from '../src/tool.js'
 
 const BUDGETS = {
-  spectre_pre_check: 250,
+  spectre_pre_check: 260,
   snp_read: 180,
   snp_extract: 300,
   gen_vsch_import: 320,

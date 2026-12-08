@@ -93,6 +93,29 @@ test('netlist_template must stay inside the run directory', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('check_params: the caller\'s table drives the gates per key; an off-spec key falls back with a warning', async () => {
+  const dir = makeRun(
+    'simulator lang=spectre\nparameters SW=@@SW@@\n'
+    + 'R1 (a b) resistor r=2k\nM1 (d g s 0) nch l=0.15u w=1u nf=20\n'
+    + 'V1 (a 0) vsource dc=SW\n',
+    { parameters: { SW: [0, 1] } })
+  try {
+    // no table: the built-in defaults (2k inside 0.1..1M, nf 20 under 50)
+    const base = await runPreCheck(dir)
+    assert.equal(base.params_source, 'builtin')
+    assert.deepEqual([base.ok, base.warnings], [true, []])
+    // a tightened r range and a lowered nf threshold both bite
+    const tight = await runPreCheck(dir, { rcl: { r: [0.1, 1e3] }, nf_warn: 10 })
+    assert.equal(tight.params_source, 'argument')
+    assert.ok(tight.errors.some((e) => e.startsWith('rcl:') && e.includes('r=2k')), tight.errors)
+    assert.ok(tight.warnings.some((w) => w.startsWith('mult:') && w.includes('nf=20')), tight.warnings)
+    // an off-spec key keeps the built-in default and says so; unknown keys are ignored
+    const loose = await runPreCheck(dir, { rcl: { r: [1e3, 1] }, nf_warn: 'x', bias_check: true })
+    assert.equal(loose.ok, true, loose.errors)
+    assert.deepEqual(loose.warnings.map((w) => w.split(' ')[0]), ['check_params:', 'check_params:'], loose.warnings)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('the shipped sky130 template shape passes clean', async () => {
   const r = await runPreCheck(templateTStyle, null)
   assert.equal(r.ok, true, JSON.stringify(r))

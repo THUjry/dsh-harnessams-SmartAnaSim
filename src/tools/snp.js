@@ -9,7 +9,7 @@
 // dev/todo).
 import path from 'node:path'
 import { anchorPath, projectAnchor } from '../anchor.js'
-import { cliError, readJsonIfExists, runPython, sessionEnv } from '../py.js'
+import { cliError, readJsonIfExists, runPython } from '../py.js'
 
 // The Python side is the single owner of output naming: both scripts print
 // "[snp] wrote <abs path>" for every file they produce. Parsing those lines
@@ -69,7 +69,7 @@ export function snpTools(ctx = {}) {
         const argv = ['--file', file]
         if (args.param) argv.push('--param', String(args.param))
         if (outDir) argv.push('--out-dir', outDir)
-        const { stdout } = await runPython('snp/snp_read.py', argv, 180_000, { env: sessionEnv(exec, ctx), signal: exec?.signal })
+        const { stdout } = await runPython('snp/snp_read.py', argv, 180_000, { signal: exec?.signal })
           .catch((e) => { throw new Error(`snp_read failed: ${cliError(e)}`) })
         const jsonPath = wrotePaths(stdout).find((p) => p.endsWith('_read.json'))
           ?? path.join(outDir ?? path.dirname(file), `${fallbackStem(file)}_read.json`)
@@ -110,7 +110,7 @@ export function snpTools(ctx = {}) {
         let stdout = ''
         let failed = null
         try {
-          ;({ stdout } = await runPython('snp/snp_extract.py', argv, 300_000, { env: sessionEnv(exec, ctx), signal: exec?.signal }))
+          ;({ stdout } = await runPython('snp/snp_extract.py', argv, 300_000, { signal: exec?.signal }))
         } catch (e) {
           stdout = typeof e?.stdout === 'string' ? e.stdout : ''
           failed = e

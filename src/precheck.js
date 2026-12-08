@@ -14,20 +14,20 @@
 // merged official tables — all errors — plus identifier name forms: C
 // identifiers everywhere, integer and bang forms on net names only, the
 // backslash escape banned outright).
-// check parameters resolve through the same chain the retired
-// python assembly layer used: built-in defaults <- <workspace>/.harnessams/
-// check_params.json <- the calling session's confirmed table in sessions.json
-// (fail-open per key; mirrors scripts/common/common_workspace.py). The check
-// families are independent pure functions run concurrently — file reads and
-// families both go through Promise.all, so nothing serializes behind a slow
-// sibling. Nothing here executes or writes: checks only.
+// Check parameters are the built-in defaults with the caller's optional
+// `check_params` table merged over them per key, fail-open — the engine
+// reads nothing else: no file or store is searched. A managed sweep flow
+// passes the session's confirmed table this way; the table's format is the
+// bundled smart-spectre skill's. The check families are independent pure
+// functions run concurrently through Promise.all, so nothing serializes
+// behind a slow sibling. Nothing here executes or writes: checks only.
 // (covered by tests/precheck.test.mjs; the submit-side gate by the
 // HarnessAMS repo's tests/batch.test.mjs)
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 
-// ---- check-parameter chain -------------------------------------------------
+// ---- check parameters ------------------------------------------------------
 
 export const DEFAULT_CHECK_PARAMS = {
   rcl: { r: [0.1, 1e6], c: [1e-15, 1e-6], l: [1e-13, 1e-8] },
@@ -59,9 +59,8 @@ function freshDefaults() {
   }
 }
 
-// BOM-tolerant (aligned with common_workspace.read_check_params, which reads
-// with utf-8-sig: a BOM'd project file must apply in BOTH chains, not only
-// the python one).
+// BOM-tolerant: a sweep_config.json saved by a zh-CN Windows editor must
+// still parse.
 function readJsonSafe(file) {
   try {
     const text = fs.readFileSync(file, 'utf8')
@@ -69,61 +68,61 @@ function readJsonSafe(file) {
   } catch { return null }
 }
 
-// Merge one layer (project file or session table) over params, per key,
-// fail-open. Unknown keys — e.g. bias_check / strict_includes left behind by
-// the pre-mult schema — are ignored on read and vanish on the next write.
-function applyLayer(params, raw) {
-  if (!raw || typeof raw !== 'object') return
-  if (raw.rcl && typeof raw.rcl === 'object') {
-    for (const k of ['r', 'c', 'l']) {
-      const p = validPair(raw.rcl[k])
-      if (p) params.rcl[k] = p
+// The leaves of a check-parameter table, each with its validator and the
+// shape a bad value is measured against: the two range tables, then the two
+// single keys.
+const PARAM_TABLES = [
+  ['rcl', ['r', 'c', 'l'], validPair, '[lo, hi] — two finite positive numbers, lo < hi'],
+  ['mult', ['nf', 'm'], validMultPair, '[lo, hi] — two positive integers, lo < hi'],
+]
+const PARAM_KEYS = [
+  ['nf_warn', (v) => (Number.isInteger(v) && v > 0 ? v : null), 'a positive integer'],
+  ['unit_check', (v) => (typeof v === 'boolean' ? v : null), 'a boolean'],
+]
+
+const shown = (value) => String(JSON.stringify(value) ?? value).slice(0, 60)
+
+// Merge one table over params, per key, fail-open: a key that is present but
+// off-spec keeps the built-in default and is reported through warnings.
+// Unknown keys — e.g. bias_check / strict_includes left behind by the
+// pre-mult schema — are ignored on read.
+function applyLayer(params, raw, warnings) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
+  for (const [table, keys, valid, shape] of PARAM_TABLES) {
+    const given = raw[table]
+    if (given === undefined) continue
+    if (!given || typeof given !== 'object' || Array.isArray(given)) {
+      warnings.push(`check_params: "${table}" must be an object — the built-in defaults apply`)
+      continue
+    }
+    for (const key of keys) {
+      const value = given[key]
+      if (value === undefined) continue
+      const out = valid(value)
+      if (out) params[table][key] = out
+      else warnings.push(`check_params: "${table}.${key}" must be ${shape} (got ${shown(value)}) — the built-in default applies`)
     }
   }
-  if (raw.mult && typeof raw.mult === 'object') {
-    for (const k of ['nf', 'm']) {
-      const p = validMultPair(raw.mult[k])
-      if (p) params.mult[k] = p
-    }
+  for (const [key, valid, shape] of PARAM_KEYS) {
+    const value = raw[key]
+    if (value === undefined) continue
+    const out = valid(value)
+    if (out !== null) params[key] = out
+    else warnings.push(`check_params: "${key}" must be ${shape} (got ${shown(value)}) — the built-in default applies`)
   }
-  if (Number.isInteger(raw.nf_warn) && raw.nf_warn > 0) params.nf_warn = raw.nf_warn
-  if (typeof raw.unit_check === 'boolean') params.unit_check = raw.unit_check
 }
 
-// Effective check parameters for the workspace tree above startDir. Walks up
-// (max 8 levels) looking for a .harnessams store, checking both the plain
-// directory and a harnessams-workspace/ subdirectory — the two placement
-// conventions the python walker matched. Returns { params, source } with
-// source = 'session' | 'project' | 'builtin' (which layer last applied).
-export function readCheckParamsChain(startDir, sessionId) {
-  let d = path.resolve(String(startDir || '.'))
-  for (let i = 0; i < 8; i++) {
-    for (const cand of [d, path.join(d, 'harnessams-workspace')]) {
-      const store = path.join(cand, '.harnessams')
-      if (!fs.existsSync(store)) continue
-      try { if (!fs.statSync(store).isDirectory()) continue } catch { continue }
-      const params = freshDefaults()
-      let source = 'builtin'
-      const raw = readJsonSafe(path.join(store, 'check_params.json'))
-      if (raw && typeof raw === 'object') {
-        applyLayer(params, raw)
-        source = 'project'
-      }
-      if (sessionId) {
-        const sessions = readJsonSafe(path.join(store, 'sessions.json'))
-        const own = sessions?.sessions?.[sessionId]?.check_params
-        if (own && typeof own === 'object') {
-          applyLayer(params, own)
-          source = 'session'
-        }
-      }
-      return { params, source }
-    }
-    const parent = path.dirname(d)
-    if (parent === d) break
-    d = parent
+// Effective check parameters: the built-in defaults, with the caller's
+// optional table merged over them per key. Returns { params, source,
+// warnings } with source = 'argument' | 'builtin'.
+function resolveCheckParams(checkParams) {
+  const params = freshDefaults()
+  if (!checkParams || typeof checkParams !== 'object' || Array.isArray(checkParams)) {
+    return { params, source: 'builtin', warnings: [] }
   }
-  return { params: freshDefaults(), source: 'builtin' }
+  const warnings = []
+  applyLayer(params, checkParams, warnings)
+  return { params, source: 'argument', warnings }
 }
 
 // ---- shared parsing ---------------------------------------------------------
@@ -686,7 +685,7 @@ const dedup = (arr) => [...new Set(arr)]
 // Per-list display cap (see the orchestrator): the raw counts stay in checks[].
 const MAX_LISTED = 50
 
-export async function runPreCheck(runDir, sessionId) {
+export async function runPreCheck(runDir, checkParams) {
   const dir = path.resolve(String(runDir || ''))
   if (!fs.existsSync(dir)) {
     return { ok: false, errors: [`input: run directory does not exist: ${dir}`], warnings: [], template: null, params_source: 'builtin', checks: [] }
@@ -705,13 +704,12 @@ export async function runPreCheck(runDir, sessionId) {
       warnings: [], template: null, params_source: 'builtin', checks: [],
     }
   }
-  // Parallel input load: the template text and the check-parameter chain are
-  // independent reads; a missing template is an input error, not a throw — the
-  // caller (the model or a managed flow) reads the structured list either way.
-  const [templateRes, chain] = await Promise.all([
-    fsp.readFile(templateFile, 'utf8').then((text) => ({ ok: true, text }), (e) => ({ ok: false, error: e })),
-    Promise.resolve(readCheckParamsChain(dir, sessionId)),
-  ])
+  // Input load: the template text is the one file read, the check parameters
+  // arrive as an argument. A missing template is an input error, not a throw
+  // — the caller (the model or a managed flow) reads the structured list
+  // either way.
+  const paramsIn = resolveCheckParams(checkParams)
+  const templateRes = await fsp.readFile(templateFile, 'utf8').then((text) => ({ ok: true, text }), (e) => ({ ok: false, error: e }))
   const inputErrors = []
   if (!config) inputErrors.push(`input: sweep_config.json not found or not valid JSON in ${dir}`)
   if (!templateRes.ok) inputErrors.push(`input: template file not found: ${templateName} (sweep_config.netlist_template names it)`)
@@ -723,7 +721,7 @@ export async function runPreCheck(runDir, sessionId) {
     inputErrors.push(`input: template ${templateName} is ${templateRes.text.length} bytes, over the ${TEMPLATE_MAX_BYTES}-byte pre-check limit — split the netlist with include statements (a hand-written template*.scs is typically a few KB)`)
   }
   if (inputErrors.length) {
-    return { ok: false, errors: inputErrors, warnings: [], template: templateName, params_source: chain.source, checks: [] }
+    return { ok: false, errors: inputErrors, warnings: paramsIn.warnings, template: templateName, params_source: paramsIn.source, checks: [] }
   }
 
   const text = templateRes.text
@@ -733,7 +731,7 @@ export async function runPreCheck(runDir, sessionId) {
   const families = [
     ['language', () => checkLanguage(text, raw, code, templateName)],
     ['params', () => checkSweepParams(code, config)],
-    ['values', () => checkValues(code, config, chain.params)],
+    ['values', () => checkValues(code, config, paramsIn.params)],
     ['reserved', () => checkReservedWords(code, config)],
     ['identifiers', () => checkIdentifiers(code)],
   ]
@@ -743,7 +741,9 @@ export async function runPreCheck(runDir, sessionId) {
     return { name, ms: Date.now() - t0, errors: r.errors, warnings: r.warnings }
   })))
   const allErrors = dedup(checks.flatMap((c) => c.errors))
-  const allWarnings = dedup(checks.flatMap((c) => c.warnings))
+  // The check-parameter table's own findings (off-spec keys) ride ahead of
+  // the families' — they are not a family and never count in checks[].
+  const allWarnings = dedup([...paramsIn.warnings, ...checks.flatMap((c) => c.warnings)])
   // A 100 KB template of garbage can produce thousands of one-per-line rows;
   // past the cap the list says how many were hidden instead of flooding the
   // model context (the counts stay in checks[]).
@@ -755,7 +755,7 @@ export async function runPreCheck(runDir, sessionId) {
     errors: capList(allErrors, 'errors'),
     warnings: capList(allWarnings, 'warnings'),
     template: templateName,
-    params_source: chain.source,
+    params_source: paramsIn.source,
     checks: checks.map((c) => ({ name: c.name, ms: c.ms, errors: c.errors.length, warnings: c.warnings.length })),
   }
 }

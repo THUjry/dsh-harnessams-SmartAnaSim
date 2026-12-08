@@ -6,7 +6,6 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
-import { effectiveSessionId } from './subagent.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -107,8 +106,8 @@ export async function runPython(scriptRel, args, timeoutMs = 900_000, options = 
   if (!command) {
     throw new Error('no python on this host: set the SmartAnaSim python_path to an absolute python executable, or install python 3')
   }
-  // options.env MERGES into the child env (callers thread per-session facts
-  // like DSH_SESSION_ID through; a full env replacement would drop PATH etc.).
+  // options.env MERGES into the child env (a full env replacement would drop
+  // PATH etc.).
   // options.signal rides execFile's native AbortSignal support: the session
   // stop kills the python child at once (decisions.md §3.7 discipline; the long-running
   // tools — snp_read, snp_extract, post_check — pass their exec.signal).
@@ -141,17 +140,4 @@ export function readJsonIfExists(file) {
   } catch {
     return null
   }
-}
-
-// Per-session env overlay for Python workers: the calling
-// session's id rides DSH_SESSION_ID and common_workspace.read_check_params
-// resolves that session's confirmed check table with it. A delegated subagent
-// anchors on its topmost user-visible ancestor (src/subagent.js), so the
-// worker reads the user session's confirmed table. Absent identity (direct
-// server-side calls, tests) returns an empty overlay — the workers then
-// resolve the project-level fallback chain.
-// (covered by tests/spectre.test.mjs — the sessionEnv identity mapping)
-export function sessionEnv(exec, ctx) {
-  const sid = effectiveSessionId(ctx, exec?.agent)
-  return sid ? { DSH_SESSION_ID: sid } : {}
 }
