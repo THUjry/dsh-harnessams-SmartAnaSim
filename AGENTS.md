@@ -14,7 +14,7 @@
 | module map and implementation contracts (tool schema, family toggles, python resolution, pre-check engine, anchoring, post_check, subagent policy, skill registration) | `src/AGENTS.md` |
 | netlist grammar and the published pre-check rule set | `skills/smart-spectre/spectre-grammar.md` |
 | operational spectre recipes (runs, run-directory contract, sweep worker and config schema, psf analysis, load pull, cascade) | `skills/smart-spectre/spectre-cli.md` |
-| function-to-test map | `README.md` "Test map" |
+| function-to-test map | the Test map table in `src/AGENTS.md` |
 | publish checklist and tarball content rules | `PUBLISH.md` |
 | development history, decision evolution | the root project's stage chronicle and the HarnessAMS repo's `docs/decisions.md` (this repo records no per-wave history) |
 

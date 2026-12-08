@@ -15,7 +15,7 @@
 | [HarnessAMS `docs/dependenciesIntro.md`](https://github.com/THUjry/HarnessAMS/blob/main/docs/dependenciesIntro.md) | Dependency components: the DSH host, the dsh-ssh remote channel, Windows workspace permissions, and this repo's place in the chain |
 | Skill `skills/smart-spectre/` | A root page plus six companion pages, its own scripts and `result_examples/` |
 | Scripts `scripts/{common,spectre,snp}/` | The sweep worker, the psfascii parser, S-parameter computation, the common sweep engine and the pure-stdlib fallback |
-| Tests `tests/` | Self-tests and fixtures; the function-to-test mapping is the Test map in the repo-root README |
+| Tests `tests/` | Self-tests and fixtures; the function-to-test mapping is the Test map table in `src/AGENTS.md` |
 | `PUBLISH.md` / `CHANGELOG.md` / `SECURITY.md` | Release runbook, change log, security policy |
 
 ## 1. Design philosophy

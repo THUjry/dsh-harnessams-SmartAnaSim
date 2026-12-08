@@ -29,3 +29,22 @@
 6. **post_check**: argparse owns the exactly-one-input rule and every check lives in `scripts/spectre/spectre_post_check.py`; the child runs under a 300 s budget and a non-JSON stdout comes back as a readable error carrying the last five lines, never a bare parse failure. The report rides in the tool result and leaves zero file artifacts.
 7. **Subagent policy**: edits to `subagent.js` land here first and are mirrored byte-identical into the HarnessAMS package; on divergence this copy wins, and a test guards the byte identity.
 8. **Skill registration**: the `skill` tool renders a body with a base-directory hint but never enumerates the directory, so the root `SKILL.md` must name every companion page explicitly (`tests/entry.test.mjs` pins the gate).
+
+## Test map
+
+The one function-to-test map of this package: each area maps to the test files that cover it (file-level, no line numbers or test names). The JS suites run with bare `node --test` from the repo root and mount the python self-test named beside them; the python self-tests also collect under `python -m pytest tests`. Keep the table in the same commit that adds, removes or re-homes a test file.
+
+| Area | Test files |
+|---|---|
+| Plugin entry - `index.js`, `tool.js`, `py.js`, `skills.js`: 6-tool registration, JSON-Schema compilation, family toggles, the `python_path` config, the published resolver service, skill registration with `resourceBase` | `tests/entry.test.mjs` |
+| Model tool-definition token budget (per-tool cap over name / description / parameters) | `tests/toolbudget.test.mjs` |
+| `precheck.js`: the `spectre_pre_check` engine (five families, logical-line folding, the run-directory fence, the `check_params` argument) | `tests/precheck.test.mjs` |
+| `tools/snp.js` with `scripts/snp/`: `snp_read` / `snp_extract` tool faces and the numeric suites | `tests/snp.test.mjs` (mounting `tests/snp_common_test.py`, `tests/snp_extract_test.py`) |
+| `tools/vsch.js`: `gen_vsch_import` / `gen_vsch_export` scheme contracts | `tests/vsch.test.mjs` |
+| `tools/post.js` with `scripts/spectre/spectre_post_check.py`: `post_check` tool face and the collect-all diagnostics | `tests/post.test.mjs` (mounting `tests/post_check_test.py`) |
+| `scripts/spectre/` sweep worker, PSF parser and grammar-page checks through the python resolver | `tests/spectre.test.mjs` (mounting `tests/spectre_worker_test.py`, `tests/psf_parse_test.py`, `tests/spectre_checks_test.py`, the last one over the skill's `spectre_grammar_checks.py`) |
+| `skills/smart-spectre/result_examples/`: the physics-anchor self-test over the per-analysis parsers | `tests/result_example_test.mjs` (python self-test `tests/result_example_test.py`) |
+| Shipped-script census and the family filename prefix convention | `tests/pipeline.test.mjs` |
+| `subagent.js`: the identity walk and the byte-identity mirror guard | `tests/subagent.test.mjs` |
+| `anchor.js` with the read / check tool faces: relative path anchoring against the session workspace | `tests/anchor.test.mjs` |
+| `skills/smart-spectre/scripts/ade/ade_read_setup.py`: on-disk ADE setup reading | `tests/ade_read.test.mjs` (python self-test `tests/ade_read_test.py`) |

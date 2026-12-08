@@ -15,7 +15,7 @@
 | [HarnessAMS 仓 `docs/dependenciesIntro.md`](https://github.com/THUjry/HarnessAMS/blob/main/docs/dependenciesIntro.md) | 依赖组件：DSH 宿主、dsh-ssh 远程通道、Windows 工作区权限，以及本仓在链路里的分工 |
 | 技能 `skills/smart-spectre/` | 根页＋六个伴页＋自带脚本与 `result_examples/` |
 | 脚本 `scripts/{common,spectre,snp}/` | 扫描 worker、psfascii 解析器、S 参数计算、公共扫描引擎与纯标准库兜底 |
-| 测试 `tests/` | 自测与夹具；功能↔测试映射见仓根 README 的 Test map |
+| 测试 `tests/` | 自测与夹具；功能↔测试映射见 `src/AGENTS.md` 的 Test map 表 |
 | `PUBLISH.md` / `CHANGELOG.md` / `SECURITY.md` | 发布 runbook、变更记录、安全策略 |
 
 ## 1. 设计哲学
