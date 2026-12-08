@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+import scratch  # noqa: F401  scratch directories under tests_workspace/
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]

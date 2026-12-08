@@ -7,11 +7,11 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { toolDefinitions } from '../src/index.js'
 import { makeTool } from '../src/tool.js'
+import { testsWorkspace } from './helpers.mjs'
 
 const execFileAsync = promisify(execFile)
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -28,7 +28,7 @@ function postTool() {
 }
 
 function buildWorkDir() {
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'postcheck-'))
+  const tmp = mkdtempSync(path.join(testsWorkspace(), 'postcheck-'))
   const raw = path.join(tmp, '00', 'netlist.scs.raw')
   mkdirSync(raw, { recursive: true })
   for (const name of readdirSync(DATA)) copyFileSync(path.join(DATA, name), path.join(raw, name))
@@ -64,6 +64,6 @@ test('post: raw_dir single-point mode works through the tool', async () => {
 
 test('post: a missing directory fails loud with the script output', async () => {
   await assert.rejects(() =>
-    postTool().execute({ work_dir: path.join(os.tmpdir(), 'no-such-hams-dir') }, {}),
+    postTool().execute({ work_dir: path.join(testsWorkspace(), 'no-such-hams-dir') }, {}),
     /post_check failed:[\s\S]*work dir does not exist/)
 })

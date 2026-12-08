@@ -10,12 +10,12 @@
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { runPreCheck, readCheckParamsChain, parseIdealValue, idealNumber } from '../src/precheck.js'
+import { testsWorkspace } from './helpers.mjs'
 
 function makeRun(template, config) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'hams-precheck-'))
+  const dir = mkdtempSync(path.join(testsWorkspace(), 'hams-precheck-'))
   writeFileSync(path.join(dir, 'template.scs'), template)
   writeFileSync(path.join(dir, 'sweep_config.json'), JSON.stringify(config))
   return dir
@@ -82,7 +82,7 @@ test('inline // tails and backslash continuations are judged per logical line', 
 })
 
 test('netlist_template must stay inside the run directory', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'hams-precheck-out-'))
+  const dir = mkdtempSync(path.join(testsWorkspace(), 'hams-precheck-out-'))
   try {
     writeFileSync(path.join(dir, 'template.scs'), 'simulator lang=spectre\n')
     writeFileSync(path.join(path.dirname(dir), 'outside.scs'), 'simulator lang=spectre\n')
@@ -300,7 +300,7 @@ test('nf warning threshold: warns at or above nf_warn, errors above the range', 
 
   // the threshold follows the check-parameter chain: a project nf_warn of 80
   // silences nf=64
-  const ws = mkdtempSync(path.join(tmpdir(), 'hams-nfwarn-'))
+  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-nfwarn-'))
   mkdirSync(path.join(ws, '.harnessams'))
   writeFileSync(path.join(ws, '.harnessams', 'check_params.json'), JSON.stringify({ nf_warn: 80 }))
   const runDir = path.join(ws, 'run')
@@ -473,7 +473,7 @@ test('a session-tightened 1nF capacitor floor blocks the fF scan', async () => {
   // The netlist uses the c=cpf idiom with suffixed values and the session
   // layer tightens c to [1n, 1uF] — every nonzero fF value must flag, so
   // the managed flow's gate throws.
-  const ws = mkdtempSync(path.join(tmpdir(), 'hams-1nf-'))
+  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-1nf-'))
   mkdirSync(path.join(ws, '.harnessams'))
   writeFileSync(path.join(ws, '.harnessams', 'sessions.json'), JSON.stringify({
     version: 2, sessions: { sessTight: { check_params: { rcl: { c: [1e-9, 1e-6] } } } },
@@ -531,11 +531,11 @@ test('language family: declaration, CRLF, non-ASCII, SPICE directives, subckt pa
 })
 
 test('input errors are structured, not thrown', async () => {
-  const missingDir = await runPreCheck(path.join(tmpdir(), `hams-missing-${Date.now()}`), null)
+  const missingDir = await runPreCheck(path.join(testsWorkspace(), `hams-missing-${Date.now()}`), null)
   assert.equal(missingDir.ok, false)
   assert.ok(missingDir.errors.some((e) => e.startsWith('input: run directory does not exist')))
 
-  const dir = mkdtempSync(path.join(tmpdir(), 'hams-precheck-'))
+  const dir = mkdtempSync(path.join(testsWorkspace(), 'hams-precheck-'))
   const noConfig = await runPreCheck(dir, null)
   assert.ok(noConfig.errors.some((e) => e.includes('sweep_config.json not found')), noConfig.errors)
 
@@ -545,7 +545,7 @@ test('input errors are structured, not thrown', async () => {
 })
 
 test('check-parameter chain: builtin <- project <- session, fail-open', () => {
-  const ws = mkdtempSync(path.join(tmpdir(), 'hams-chain-'))
+  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-chain-'))
   mkdirSync(path.join(ws, '.harnessams'))
   // the project file carries a BOM (a zh-CN Windows hand-edit): python reads
   // the same file with utf-8-sig, so the JS chain must adopt it too
@@ -565,7 +565,7 @@ test('check-parameter chain: builtin <- project <- session, fail-open', () => {
 
   // a path with NO .harnessams anywhere above it (a fresh sibling tmp dir —
   // walking up from ws itself would find the store created below)
-  const builtin = readCheckParamsChain(mkdtempSync(path.join(tmpdir(), 'hams-builtin-')), null)
+  const builtin = readCheckParamsChain(mkdtempSync(path.join(testsWorkspace(), 'hams-builtin-')), null)
   assert.equal(builtin.source, 'builtin')
   assert.deepEqual(builtin.params.rcl.c, [1e-15, 1e-6])
   assert.deepEqual(builtin.params.mult.nf, [1, 128])
@@ -598,7 +598,7 @@ test('check-parameter chain: builtin <- project <- session, fail-open', () => {
 })
 
 test('the chain drives the gates: same netlist, different effective ranges', async () => {
-  const ws = mkdtempSync(path.join(tmpdir(), 'hams-chain2-'))
+  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-chain2-'))
   mkdirSync(path.join(ws, '.harnessams'))
   writeFileSync(path.join(ws, '.harnessams', 'check_params.json'), JSON.stringify({ mult: { nf: [1, 8] } }))
   writeFileSync(path.join(ws, '.harnessams', 'sessions.json'), JSON.stringify({
@@ -625,7 +625,7 @@ test('the tool face resolves the session from exec.agent.id', async () => {
   const tool = spectreTools()[0]
   assert.equal(tool.name, 'spectre_pre_check')
   // exec.agent.id rides through when the model calls the tool directly
-  const ws = mkdtempSync(path.join(tmpdir(), 'hams-toolface-'))
+  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-toolface-'))
   mkdirSync(path.join(ws, '.harnessams'))
   writeFileSync(path.join(ws, '.harnessams', 'sessions.json'), JSON.stringify({
     version: 2, sessions: { 'sess-direct': { check_params: { mult: { nf: [1, 64] } } } },

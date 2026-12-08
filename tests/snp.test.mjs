@@ -9,10 +9,10 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { snpTools } from '../src/tools/snp.js'
+import { testsWorkspace } from './helpers.mjs'
 
 const execFileAsync = promisify(execFile)
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -21,7 +21,7 @@ const SYNTH = path.join(ROOT, 'tests', 'synth_helper.py')
 
 const tmpDirs = []
 const tmp = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'snp-'))
+  const dir = mkdtempSync(path.join(testsWorkspace(), 'snp-'))
   tmpDirs.push(dir)
   return dir
 }
@@ -102,7 +102,7 @@ test('tool face: unphysical snp_extract (exit 1) returns ok=false WITH summary/p
 })
 
 test('tool face: snp_extract with no JSON on failure still throws', async () => {
-  const missing = path.join(tmpdir(), `definitely-missing-${Date.now()}.csv`)
+  const missing = path.join(testsWorkspace(), `definitely-missing-${Date.now()}.csv`)
   await assert.rejects(() => snpTools().find((d) => d.name === 'snp_extract').execute({ file: missing, type: 'tl' }),
     /snp_extract failed/)
 })

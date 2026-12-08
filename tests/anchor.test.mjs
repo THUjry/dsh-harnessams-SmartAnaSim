@@ -9,13 +9,13 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { anchorPath, projectAnchor } from '../src/anchor.js'
 import { spectreTools } from '../src/tools/spectre.js'
 import { snpTools } from '../src/tools/snp.js'
 import { postTools } from '../src/tools/post.js'
+import { testsWorkspace } from './helpers.mjs'
 
 const execFileAsync = promisify(execFile)
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -24,7 +24,7 @@ const SESSION = 'session-anchor-1'
 
 const tmpDirs = []
 const tmp = (prefix) => {
-  const dir = mkdtempSync(path.join(tmpdir(), prefix))
+  const dir = mkdtempSync(path.join(testsWorkspace(), prefix))
   tmpDirs.push(dir)
   return dir
 }
@@ -50,13 +50,13 @@ const GOOD_RC_CONFIG = { parameters: { r_val: ['1k', '2k', '5k'], c_val: ['1n', 
 test('anchorPath: absolute passes through, relative rides the anchor, no anchor means the process cwd', () => {
   const abs = path.resolve(tmp('anchor-abs-'), 'x.s2p')
   assert.equal(anchorPath(abs, 'D:/elsewhere'), path.resolve(abs))
-  assert.equal(anchorPath('a/b.s2p', path.join(tmpdir(), 'ws')), path.join(tmpdir(), 'ws', 'a', 'b.s2p'))
+  assert.equal(anchorPath('a/b.s2p', path.join(testsWorkspace(), 'ws')), path.join(testsWorkspace(), 'ws', 'a', 'b.s2p'))
   assert.equal(anchorPath('a/b.s2p', null), path.resolve('a', 'b.s2p'))
   assert.equal(anchorPath('a/b.s2p', undefined), path.join(process.cwd(), 'a', 'b.s2p'))
 })
 
 test('projectAnchor: null without a registry, a session or an account; the workspace path otherwise', () => {
-  const ws = path.join(tmpdir(), 'ws-anchor')
+  const ws = path.join(testsWorkspace(), 'ws-anchor')
   const workspaces = [{ id: 'w1', path: ws, title: 'ws', sessionIds: [SESSION] }]
   assert.equal(projectAnchor({}, execOf()), null)
   assert.equal(projectAnchor(undefined, execOf()), null)
@@ -69,7 +69,7 @@ test('projectAnchor: null without a registry, a session or an account; the works
 })
 
 test('projectAnchor: a delegated subagent anchors on its top-level ancestor session', () => {
-  const ws = path.join(tmpdir(), 'ws-anchor-parent')
+  const ws = path.join(testsWorkspace(), 'ws-anchor-parent')
   const workspaces = [{ id: 'w1', path: ws, title: 'ws', sessionIds: ['session-top'] }]
   const agents = {
     'session-top': { id: 'session-top', session: { header: { origin: undefined, isSeeded: false } } },

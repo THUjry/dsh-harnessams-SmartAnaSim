@@ -13,6 +13,7 @@ import io
 import sys
 import tempfile
 from pathlib import Path
+import scratch  # noqa: F401  scratch directories under tests_workspace/
 
 ROOT = Path(__file__).resolve().parents[1]
 ADE = ROOT / "skills" / "smart-spectre" / "scripts" / "ade"

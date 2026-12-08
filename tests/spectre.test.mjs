@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { testsWorkspace } from './helpers.mjs'
 
 const execFileAsync = promisify(execFile)
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -83,7 +83,7 @@ test('spectre: pythonFallback resolves, refuses and gives up without hunting for
 
   // no python at all: an empty PATH hides both system candidates
   const saved = process.env.PATH
-  const empty = mkdtempSync(path.join(tmpdir(), 'sas-nopy-'))
+  const empty = mkdtempSync(path.join(testsWorkspace(), 'sas-nopy-'))
   process.env.PATH = empty
   try {
     configurePython('')
