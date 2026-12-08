@@ -4,14 +4,13 @@
 // sweep-parameter presence (undeclared @@temperature@@ = warning + worker
 // default 27), ideal RCL / multiplier value gates (expressions rejected at RCL
 // positions, zero = legal degenerate, the nf warning threshold, the
-// default-rejected m with its same-line // m-release comment), geometry unit
-// rules, and the check-parameter chain (builtin <- project <- session,
-// fail-open per key).
+// default-rejected m with its same-line // m-release comment), and geometry
+// unit rules.
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { runPreCheck, readCheckParamsChain, parseIdealValue, idealNumber } from '../src/precheck.js'
+import { runPreCheck, parseIdealValue, idealNumber } from '../src/precheck.js'
 import { testsWorkspace } from './helpers.mjs'
 
 function makeRun(template, config) {
@@ -297,19 +296,6 @@ test('nf warning threshold: warns at or above nf_warn, errors above the range', 
     'simulator lang=spectre\nM1 (d g s b) nmos l=0.15u w=1u\n',
     { parameters: { nf: [64] } }), null)
   assert.ok(exact.warnings.some((w) => w.startsWith('mult:') && w.includes('64')), exact.warnings)
-
-  // the threshold follows the check-parameter chain: a project nf_warn of 80
-  // silences nf=64
-  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-nfwarn-'))
-  mkdirSync(path.join(ws, '.harnessams'))
-  writeFileSync(path.join(ws, '.harnessams', 'check_params.json'), JSON.stringify({ nf_warn: 80 }))
-  const runDir = path.join(ws, 'run')
-  mkdirSync(runDir)
-  writeFileSync(path.join(runDir, 'template.scs'), 'simulator lang=spectre\nM1 (d g s b) nmos l=0.15u w=1u nf=64\n')
-  writeFileSync(path.join(runDir, 'sweep_config.json'), JSON.stringify({ parameters: {} }))
-  const raised = await runPreCheck(runDir, null)
-  assert.equal(raised.params_source, 'project')
-  assert.deepEqual(raised.warnings, [], raised.warnings)
 })
 
 test('m is rejected by default; a same-line // m-release comment releases it', async () => {
@@ -469,34 +455,6 @@ test('zero is the legal degenerate element for every RCL kind', async () => {
     { parameters: { cpf: ['0f'], l_val: ['0n'] } }), null)).ok, true)
 })
 
-test('a session-tightened 1nF capacitor floor blocks the fF scan', async () => {
-  // The netlist uses the c=cpf idiom with suffixed values and the session
-  // layer tightens c to [1n, 1uF] — every nonzero fF value must flag, so
-  // the managed flow's gate throws.
-  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-1nf-'))
-  mkdirSync(path.join(ws, '.harnessams'))
-  writeFileSync(path.join(ws, '.harnessams', 'sessions.json'), JSON.stringify({
-    version: 2, sessions: { sessTight: { check_params: { rcl: { c: [1e-9, 1e-6] } } } },
-  }))
-  const runDir = path.join(ws, 'run')
-  mkdirSync(runDir)
-  writeFileSync(path.join(runDir, 'template.scs'),
-    'simulator lang=spectre\nsimulatorOptions options temp=@@temperature@@ reltol=200u\n'
-    + 'parameters temperature=27 SW=@@SW@@ cpf=@@cpf@@\nCp1 (in n2) capacitor c=cpf\nRp1 (in n2) resistor r=60.62\n'
-    + 'VSW (sw 0) vsource dc=(1.8*SW)\n')
-  writeFileSync(path.join(runDir, 'sweep_config.json'),
-    JSON.stringify({ parameters: { SW: [0, 1], cpf: ['0f', '10f', '56f', '150f'] } }))
-
-  const r = await runPreCheck(runDir, 'sessTight')
-  assert.equal(r.params_source, 'session')
-  assert.equal(r.ok, false)
-  const flagged = r.errors.filter((e) => e.startsWith('rcl:') && e.includes('cpf'))
-  // 10f / 56f / 150f all sit below 1e-9; the 0f degenerate point stays legal
-  assert.equal(flagged.length, 3, flagged)
-  assert.ok(flagged.every((e) => e.includes('outside the ideal range')), flagged)
-  assert.ok(!r.errors.some((e) => e.includes('"0f"')), r.errors)
-})
-
 test('geometry rules: u/n suffix contract and the metres-trap warning', async () => {
   const out = await runPreCheck(makeRun(
     'simulator lang=spectre\nparameters W1=@@W1@@\nM1 (d g s b) nmos l=0.15u w=W1\n',
@@ -542,126 +500,6 @@ test('input errors are structured, not thrown', async () => {
   writeFileSync(path.join(dir, 'sweep_config.json'), JSON.stringify({ parameters: { X: [1] }, netlist_template: 'nope.scs' }))
   const noTemplate = await runPreCheck(dir, null)
   assert.ok(noTemplate.errors.some((e) => e.includes('template file not found: nope.scs')), noTemplate.errors)
-})
-
-test('check-parameter chain: builtin <- project <- session, fail-open', () => {
-  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-chain-'))
-  mkdirSync(path.join(ws, '.harnessams'))
-  // the project file carries a BOM (a zh-CN Windows hand-edit): python reads
-  // the same file with utf-8-sig, so the JS chain must adopt it too
-  writeFileSync(path.join(ws, '.harnessams', 'check_params.json'),
-    '\uFEFF' + JSON.stringify({
-      rcl: { c: [1e-15, 1e-9] }, mult: { nf: [1, 8] }, nf_warn: 8, unit_check: false,
-    }))
-  writeFileSync(path.join(ws, '.harnessams', 'sessions.json'), JSON.stringify({
-    version: 2,
-    sessions: {
-      sessA: { check_params: { mult: { nf: [1, 64] }, nf_warn: 64 } },
-      sessB: { check_params: { rcl: { c: [1e-15, 1e-6] } } },
-    },
-  }))
-  const run1 = path.join(ws, 'run1')
-  mkdirSync(run1)
-
-  // a path with NO .harnessams anywhere above it (a fresh sibling tmp dir —
-  // walking up from ws itself would find the store created below)
-  const builtin = readCheckParamsChain(mkdtempSync(path.join(testsWorkspace(), 'hams-builtin-')), null)
-  assert.equal(builtin.source, 'builtin')
-  assert.deepEqual(builtin.params.rcl.c, [1e-15, 1e-6])
-  assert.deepEqual(builtin.params.mult.nf, [1, 128])
-  assert.equal(builtin.params.nf_warn, 50)
-
-  const project = readCheckParamsChain(run1, 'no-such-session')
-  assert.equal(project.source, 'project', 'the BOM must not read as a corrupt file')
-  assert.deepEqual(project.params.rcl.c, [1e-15, 1e-9])
-  assert.deepEqual(project.params.mult.nf, [1, 8])
-  assert.equal(project.params.nf_warn, 8)
-  assert.equal(project.params.unit_check, false)
-
-  const sessA = readCheckParamsChain(run1, 'sessA')
-  assert.equal(sessA.source, 'session')
-  assert.deepEqual(sessA.params.mult.nf, [1, 64]) // session override
-  assert.deepEqual(sessA.params.rcl.c, [1e-15, 1e-9]) // project layer holds
-  assert.equal(sessA.params.nf_warn, 64) // session override
-
-  const sessB = readCheckParamsChain(run1, 'sessB')
-  assert.deepEqual(sessB.params.rcl.c, [1e-15, 1e-6]) // session c back to default
-  assert.deepEqual(sessB.params.mult.nf, [1, 8]) // project layer holds
-  assert.equal(sessB.params.nf_warn, 8) // no session key: project layer holds
-
-  // corrupt files fail open to the layer below
-  writeFileSync(path.join(ws, '.harnessams', 'check_params.json'), '{not json')
-  const corrupt = readCheckParamsChain(run1, 'sessA')
-  assert.equal(corrupt.source, 'session')
-  assert.deepEqual(corrupt.params.rcl.c, [1e-15, 1e-6]) // default c back
-  assert.equal(corrupt.params.nf_warn, 64) // session layer holds
-})
-
-test('the chain drives the gates: same netlist, different effective ranges', async () => {
-  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-chain2-'))
-  mkdirSync(path.join(ws, '.harnessams'))
-  writeFileSync(path.join(ws, '.harnessams', 'check_params.json'), JSON.stringify({ mult: { nf: [1, 8] } }))
-  writeFileSync(path.join(ws, '.harnessams', 'sessions.json'), JSON.stringify({
-    version: 2, sessions: { sessA: { check_params: { mult: { nf: [1, 64] } } } },
-  }))
-  const runDir = path.join(ws, 'run')
-  mkdirSync(runDir)
-  writeFileSync(path.join(runDir, 'template.scs'),
-    'simulator lang=spectre\nparameters nf=@@nf@@\nM1 (d g s b) nmos l=0.15u w=1u nf=nf\n')
-  writeFileSync(path.join(runDir, 'sweep_config.json'), JSON.stringify({ parameters: { nf: [31] } }))
-
-  const viaSession = await runPreCheck(runDir, 'sessA')
-  assert.equal(viaSession.ok, true, JSON.stringify(viaSession))
-  assert.equal(viaSession.params_source, 'session')
-
-  const viaProject = await runPreCheck(runDir, 'no-such-session')
-  assert.equal(viaProject.ok, false)
-  assert.equal(viaProject.params_source, 'project')
-  assert.ok(viaProject.errors.some((e) => e.startsWith('mult:')), viaProject.errors)
-})
-
-test('the tool face resolves the session from exec.agent.id', async () => {
-  const { spectreTools } = await import('../src/tools/spectre.js')
-  const tool = spectreTools()[0]
-  assert.equal(tool.name, 'spectre_pre_check')
-  // exec.agent.id rides through when the model calls the tool directly
-  const ws = mkdtempSync(path.join(testsWorkspace(), 'hams-toolface-'))
-  mkdirSync(path.join(ws, '.harnessams'))
-  writeFileSync(path.join(ws, '.harnessams', 'sessions.json'), JSON.stringify({
-    version: 2, sessions: { 'sess-direct': { check_params: { mult: { nf: [1, 64] } } } },
-  }))
-  const runDir = path.join(ws, 'run')
-  mkdirSync(runDir)
-  writeFileSync(path.join(runDir, 'template.scs'),
-    'simulator lang=spectre\nparameters nf=@@nf@@\nM1 (d g s b) nmos l=0.15u w=1u nf=nf\n')
-  writeFileSync(path.join(runDir, 'sweep_config.json'), JSON.stringify({ parameters: { nf: [31] } }))
-  const direct = await tool.execute({ run_dir: runDir }, { agent: { id: 'sess-direct' } })
-  assert.equal(direct.ok, true, JSON.stringify(direct))
-  assert.equal(direct.params_source, 'session')
-  // an explicit session_id argument wins (a managed-flow caller passes it because a
-  // nested tool call's exec does not reliably carry the original agent id)
-  const explicit = await tool.execute({ run_dir: runDir, session_id: 'sess-direct' }, {})
-  assert.equal(explicit.ok, true)
-  assert.equal(explicit.params_source, 'session')
-  // a delegated subagent resolves to its topmost user-visible ancestor: the
-  // confirmed table that applies is the USER session's, keyed through
-  // ctx.agents (the walk), never the child's own id
-  const user = { id: 'sess-direct', session: { header: {} } }
-  const child = {
-    id: 'sess-child',
-    session: { header: { origin: 'subagent', parentSession: 'sess-direct', isSeeded: true } },
-  }
-  const agents = new Map([['sess-direct', user]])
-  const scoped = spectreTools({ agents: { get: (id) => agents.get(id) } })[0]
-  const inherited = await scoped.execute({ run_dir: runDir }, { agent: child })
-  assert.equal(inherited.ok, true, JSON.stringify(inherited))
-  assert.equal(inherited.params_source, 'session')
-  const orphan = await scoped.execute({ run_dir: runDir }, {
-    agent: { ...child, session: { header: { origin: 'subagent', parentSession: 'sess-gone', isSeeded: true } } },
-  })
-  // no project check_params.json in this fixture: a broken lineage falls back
-  // to the child's own id, hits no session entry, lands on the builtin layer
-  assert.equal(orphan.params_source, 'builtin')
 })
 
 // cleanup the module-level fixtures after the whole file (each test also uses
