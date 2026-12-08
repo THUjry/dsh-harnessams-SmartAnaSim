@@ -44,7 +44,32 @@ The `@@P@@` markers live on the `parameters` statement — plus `include` statem
 
 Device-value sourcing: parameters a Virtuoso property form auto-computes (diffusion areas and perimeters, sa/sb/sd, the WPE terms sca/scb/scc on kits that model them) come from the kit's CDF callbacks — invoke them headlessly per `pcell-cdf-call.md` (reference scripts in this skill's `scripts/cdf/`).
 
-`spectre_pre_check {run_dir}` validates a hand-written directory (pure JS — nothing executes, nothing is written): language format, sweep-parameter presence, and the value gates; the concrete rules are the syntax section of `spectre-grammar.md`. A managed sweep flow (the top-level HarnessAMS suite) runs the same check automatically before staging anything and fails with the findings — its submit call carries a review-then-waive escape for consciously accepted quirks, so a separate pre-run before submitting is a re-run of the same check, not a pipeline step. Check parameters resolve per session: built-in defaults <- the project's optional `.harnessams/check_params.json` <- the calling session's optional confirmed table (`.harnessams/sessions.json`); absent stores fail open.
+`spectre_pre_check {run_dir, check_params?}` validates a hand-written directory (pure JS — nothing executes, nothing is written): language format, sweep-parameter presence, and the value gates; the concrete rules are the syntax section of `spectre-grammar.md`. A managed sweep flow (the top-level HarnessAMS suite) runs the same check automatically before staging anything — with the session's table confirmed in its sidebar, not with the `check_params` a direct call passes — and fails with the findings; its submit call carries a review-then-waive escape for consciously accepted quirks, so a separate pre-run before submitting is a re-run of the same engine, not a pipeline step. Check parameters are the built-in defaults with the optional `check_params` argument merged over them (next section).
+
+### Check parameters (`check_params`)
+
+The value gates read one table: the built-in defaults with the optional `check_params` argument of `spectre_pre_check` merged over them **per key** — a key the argument omits keeps the default. An off-spec key keeps the default too and comes back as a `check_params:` warning in the result; unknown keys are ignored. Hand-write the table in the call; a partial table is enough.
+
+| Key | Shape | Meaning |
+|---|---|---|
+| `rcl.r`, `rcl.c`, `rcl.l` | `[lo, hi]` | ideal R / C / L plausibility range, in the base unit (ohm / farad / henry) |
+| `mult.nf`, `mult.m` | `[lo, hi]` | allowed range of the `nf` / `m` multiplier (counts) |
+| `nf_warn` | integer | `nf` at or above this value warns (a warning never blocks) |
+| `unit_check` | boolean | `false` switches the geometry-suffix gates off |
+
+Validity: a range is two finite positive numbers with `lo < hi` (`mult` pairs are integers), `nf_warn` is a positive integer, `unit_check` a boolean. The built-in defaults — what applies to every key the argument leaves out (exponent form is fine here; the no-scientific-notation rule is a netlist rule):
+
+```json
+{"rcl": {"r": [0.1, 1000000], "c": [1e-15, 1e-6], "l": [1e-13, 1e-8]}, "mult": {"nf": [1, 128], "m": [1, 1000]}, "nf_warn": 50, "unit_check": true}
+```
+
+A direct call that tightens the capacitor ceiling to 1 pF and lowers the `nf` warning threshold to 20, everything else on the defaults:
+
+```json
+{"run_dir": "<run dir>", "check_params": {"rcl": {"c": [1e-15, 1e-12]}, "nf_warn": 20}}
+```
+
+The managed sweep flow's submit gate does not read this argument: it runs with the session's table confirmed in the top-level plugin's sidebar, so a table the submit gate should follow is confirmed there, by the user.
 
 ### The optional gen-script path (legacy)
 

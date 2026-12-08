@@ -72,7 +72,7 @@ Result parsing is a **script face**; `post_check` is the only one of them that t
 - **Identifiers**: `^[A-Za-z_][A-Za-z0-9_]*$`; net names may additionally be pure integers or carry `!`; backslash escapes are banned outright;
 - **Size**: a template above 10 KB warns and above 100 KB is rejected (split large definitions into included files).
 
-Every family judges logical lines: a trailing `//` comment and a backslash continuation are folded first, so the value / notation / parameter / placeholder checks read the code half and the `m-release` release reads the comment half. Check parameters resolve through a three-level chain (built-in defaults ← the project's `check_params.json` ← the session's confirmed table), and a subagent walks up the parent session; the read side skips legacy or malformed entries with a warning while the write side is strict and self-heals on the next write. The finding list caps at 50 entries with a `(+N more …)` tail, while the counts keep the full number.
+Every family judges logical lines: a trailing `//` comment and a backslash continuation are folded first, so the value / notation / parameter / placeholder checks read the code half and the `m-release` release reads the comment half. Check parameters are the built-in defaults, with the optional `check_params` argument merged over them per key (an off-spec key keeps the default and warns); a managed sweep flow passes the session's confirmed table this way, a direct caller may hand-write one — the format is the smart-spectre skill's. The finding list caps at 50 entries with a `(+N more …)` tail, while the counts keep the full number.
 
 ### 3.3 Worker and parsing
 
