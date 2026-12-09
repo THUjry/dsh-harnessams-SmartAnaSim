@@ -76,7 +76,7 @@ https://github.com/THUjry/dsh-harnessams-SmartAnaSim
 
 ### 3.3 worker 与解析
 
-worker 是普通 Python 脚本，负责把每个参数点写成 `NN/netlist.scs`、跑 Spectre、收 `NN/netlist.scs.raw/`（psfascii）、`NN/spectre.out`、`NN/point_meta.json`；它把自己测到的工具链（解释器、解析到的 Spectre、主机名）记进 `sweep_progress.json`，顶层仓的自检可以把这些值钉到项目配置里。默认命令参数去重后为 `+lqtimeout 900`、`-maxw 5`、`-maxn 5`、`++aps`（`+preset aps` 会触发 SPECTRE-132）、`+mt`、`+logstatus`；`csh -c` 启动路径对每个 token 做引号处理。扫描值回写一律带 SI 后缀，交叉网格超过 2000 组合按配置错误拒绝。逐点结果除成功/失败外还有第三态 `partial`（退出码非零但 raw 产物存在），三者之和等于 `completed`。
+worker 是普通 Python 脚本，负责把每个参数点写成 `NN/netlist.scs`、跑 Spectre、收 `NN/netlist.scs.raw/`（psfascii）、`NN/spectre.out`、`NN/point_meta.json`；它把自己测到的工具链（解释器、解析到的 Spectre、主机名）记进 `sweep_progress.json`，顶层仓的自检可以把这些值钉到项目配置里。默认命令参数去重后为 `+lqtimeout 900`、`-maxw 5`、`-maxn 5`、`++aps`（`+preset aps` 会触发 SPECTRE-132）、`+mt`、`+logstatus`；`csh -c` 启动路径对每个 token 做引号处理。扫描值回写一律带 SI 后缀，交叉网格超过 2000 组合按配置错误拒绝。逐点结果除成功/失败外还有第三态 `partial`（退出码非零但 raw 产物存在），三者之和等于 `completed`。worker 在跑第一个点之前先往 `sweep_progress.json` 写一帧起始进度（`running`、0/N），之后每 30 s 刷新一次；它不读 raw 目录下的 `*.info`——逐点的 `signals_available` 只列扫频文件，`signals_from: psf_info` 是唯一读它们的开关。
 
 解析器把 psfascii（`ac.ac`、`dc*.dc`、`tran*.tran`、`*.info`）转成逐点 JSON（Re/Im 对＋索引），可选长 CSV。入口是软的：每个点的失败折进结果对象（`success|partial|failure|error`），批处理不在坏点上停；访问器是硬的：`scalar`/`vector`/`axis`/`frequency_hz` 在规则违反时抛错。非扫描 VALUE 行会把一层 STRUCT 摊平成 `M1:gm`、`M1:gds`；不符合任何形状的行变成 warning，不静默丢。`--raw-dir` 也可以直接指向一个独立的 `.sp` 文件。
 

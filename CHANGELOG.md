@@ -29,4 +29,6 @@ A stage-level summary of what changed, newest stage last. Both stages belong to 
 - `post_check`'s Python budget went to 300 s, a non-JSON stdout returns a readable error, and the audited status arithmetic is `completed == succeeded + failed + partial`.
 - Cross-plugin references were scrubbed from every non-historical surface into "a managed sweep flow" wording, and the Python-side check defaults now exist once.
 - A `python_path` config field (an absolute python executable; empty keeps the system python) and one resolver behind every spawn, published as the `dshSmartAnaSim` service for HarnessAMS. An invalid configured path is an error, never a silent drop to `PATH`.
-- Test baseline is 86 node tests (75 under `python -m pytest`); a Chinese `README-zh.md` now sits beside the English one.
+- Test baseline is 86 node tests (76 under `python -m pytest`); a Chinese `README-zh.md` now sits beside the English one.
+- The sweep worker no longer reads `*.info` files: its per-point `signals_available` lists the swept files only (`signals_from: psf_info` stays the one path that reads them), which removes the bulk of a raw directory from every point's post-processing; the `smart-spectre` skill now says not to generate `.info` files by default and how to read one when it is the only place a result lives.
+- The worker writes a start frame (`running`, 0 of N) before its first point, so a poll that reads the batch directory early sees this run's own state.
