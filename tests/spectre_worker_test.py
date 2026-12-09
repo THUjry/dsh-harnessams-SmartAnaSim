@@ -153,12 +153,16 @@ def test_missing_template_and_signals():
             os.makedirs(raw)
             with open(os.path.join(raw, "dcOp.info"), "w", encoding="utf-8") as f:
                 f.write(INFO_FIXTURE)
+            with open(os.path.join(raw, "dc.dc"), "w", encoding="utf-8") as f:
+                f.write("HEADER\n")
             cfg = base_config(signals_from="psf_info",
                               metrics_required=["dcOp_M0:gm"])
             res = W.run_single_point(tmp, 0, {"x": 1}, cfg, sys.executable)
             assert res["status"] == "success", res
             assert abs(res["signals"]["dcOp_M0:gm"] - 1.906e-4) < 1e-12, res["signals"]
-            assert res["signals_available"], res
+            # the diagnostic list names the swept files only: psf_info is the
+            # one path that opens an .info file
+            assert res["signals_available"] == ["dc"], res
     finally:
         W.subprocess = original
 
@@ -408,6 +412,60 @@ def test_progress_writes_during_a_long_single_point():
         W.PROGRESS_PERIOD_SEC = original_period
 
 
+def test_start_frame_while_the_first_point_runs():
+    # a poll that reads the batch directory before the first point lands must
+    # see this run's own start frame — running, 0 of N — and never a progress
+    # file an earlier run left in the directory
+    original = W.subprocess
+    original_resolve = W.resolve_spectre_cmd
+    try:
+        W.subprocess = fake_subprocess()
+        W.resolve_spectre_cmd = lambda *a, **k: sys.executable
+        FakePopen.mode, FakePopen.rc = "hang", 0
+        with tempfile.TemporaryDirectory() as tmp:
+            make_work(tmp)
+            # a long per-point budget keeps the hanging fake process open
+            # until the test has read the frame and releases it
+            with open(os.path.join(tmp, "sweep_config.json"), "w", encoding="utf-8") as f:
+                json.dump(base_config(timeout_per_point=30), f)
+            os.makedirs(os.path.join(tmp, "00", "netlist.scs.raw"))
+            prog_path = os.path.join(tmp, "sweep_progress.json")
+            with open(prog_path, "w", encoding="utf-8") as f:
+                json.dump({"status": "completed", "total_points": 1, "completed": 1,
+                           "succeeded": 1, "failed": 0, "points": []}, f)
+            rc = []
+            worker = threading.Thread(
+                target=lambda: rc.append(W.main(["--work-dir", tmp, "--config",
+                                                 "sweep_config.json"])))
+            worker.start()
+            try:
+                deadline = time.time() + 10
+                # the stale file exists from the start, so wait for the frame
+                # by its content rather than by the file's presence
+                frame = None
+                while time.time() < deadline:
+                    try:
+                        with open(prog_path, encoding="utf-8") as f:
+                            frame = json.load(f)
+                    except (OSError, ValueError):
+                        frame = None
+                    if frame and frame.get("status") == "running":
+                        break
+                    time.sleep(0.01)
+                assert frame is not None and frame["status"] == "running", frame
+                assert frame["completed"] == 0 and frame["succeeded"] == 0, frame
+                assert frame["total_points"] == 1 and frame["running"] == 1, frame
+            finally:
+                FakePopen.mode = "ok"
+                worker.join(timeout=20)
+            assert rc == [0], rc
+            with open(prog_path, encoding="utf-8") as f:
+                assert json.load(f)["status"] == "completed"
+    finally:
+        W.subprocess = original
+        W.resolve_spectre_cmd = original_resolve
+
+
 def test_main_rejects_zero_max_parallel():
     # explicit 0 is a startup error (both the --max-parallel flag and the
     # config value), never a silent fall-through into the default 4
@@ -449,6 +507,7 @@ def main():
         test_unreadable_template_still_writes_a_meta()
         test_main_progress_and_markers()
         test_progress_writes_during_a_long_single_point()
+        test_start_frame_while_the_first_point_runs()
         test_main_rejects_zero_max_parallel()
         test_main_startup_errors()
     finally:

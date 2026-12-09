@@ -10,7 +10,7 @@ A netlist runs headlessly with the raw CLI; psfascii raw output keeps the result
 <spectre_bin> -64 netlist.scs +escchars +log spectre.out -format psfascii -raw netlist.scs.raw
 ```
 
-Variant engines and threading mirror `spectre_args` in sweep_config.json (e.g. `++aps +mt -env ade`). Each analysis instance writes one raw file named after it — keep the `sp` instance name bare so S-parameter outputs land in `sp.sp` exactly where the parsers look (see `spectre-grammar.md`). For automated point sweeps use the sweep worker below instead of shell loops; for reading results with plain python see the analysis-scripts section.
+Variant engines and threading mirror `spectre_args` in sweep_config.json (e.g. `++aps +mt`). Each analysis instance writes one raw file named after it — keep the `sp` instance name bare so S-parameter outputs land in `sp.sp` exactly where the parsers look (see `spectre-grammar.md`). For automated point sweeps use the sweep worker below instead of shell loops; for reading results with plain python see the analysis-scripts section.
 
 ## Writing the run directory (hand-write)
 
@@ -77,7 +77,7 @@ Projects that prefer scripted assembly may still ship `script/analysis/gen_*.py`
 
 ## Run-directory contract (what the worker writes)
 
-Per point `NN/`: `netlist.scs`, `netlist.scs.raw/` (psfascii; `sp.sp` for S-parameter analyses), `spectre.out`, `NN/point_meta.json` — key fields: `point_index, point_name, simulator, params, status (success|partial|failure|timeout|error), returncode, elapsed_sec, error_message, signals, raw_dir, command, unresolved_placeholders, defaulted_params (an undeclared @@temperature@@ resolved as the 27 degC default), started_at, finished_at`. Run-directory level: `sweep_progress.json` (rewritten every ~30 s and once at the end, atomic tmp+replace: `{status: running|completed|failed, total_points, completed, succeeded, failed, compute_node, simulator, parameters, points: [{index, point_name, status, elapsed_sec, params, error}], updated_at}`), `.worker_started` `{pid, host, started_at, total_points}`, `.compute_node` (plain hostname), `.simulator`, `errlog.txt` (startup/config/template/executable errors — never throws). These files are the ground truth for interpreting a run; the tools and scripts below consume them.
+Per point `NN/`: `netlist.scs`, `netlist.scs.raw/` (psfascii; `sp.sp` for S-parameter analyses), `spectre.out`, `NN/point_meta.json` — key fields: `point_index, point_name, simulator, params, status (success|partial|failure|timeout|error), returncode, elapsed_sec, error_message, signals, raw_dir, command, unresolved_placeholders, defaulted_params (an undeclared @@temperature@@ resolved as the 27 degC default), started_at, finished_at`. Run-directory level: `sweep_progress.json` (a start frame — `running`, 0 of N — is written before the first point, then the file is rewritten every ~30 s and once at the end, atomic tmp+replace: `{status: running|completed|failed, total_points, completed, succeeded, failed, compute_node, simulator, parameters, points: [{index, point_name, status, elapsed_sec, params, error}], updated_at}`), `.worker_started` `{pid, host, started_at, total_points}`, `.compute_node` (plain hostname), `.simulator`, `errlog.txt` (startup/config/template/executable errors — never throws). These files are the ground truth for interpreting a run; the tools and scripts below consume them.
 
 **Relative `include` paths resolve from `NN/`, not the run root.** The worker runs Spectre with `NN/` as its cwd and writes only `netlist.scs` there, so a file uploaded at the run root (a model library, a corner header, a dspf extract) is reached as `include "../<file>.scs"` — a bare `include "<file>.scs"` resolves inside `NN/` and fails on every point. Files inside `NN/` itself are not uploaded with the run directory: anything the netlist includes must stay flat at the run root and be referenced one level up.
 
@@ -101,14 +101,14 @@ python ../scripts/spectre/spectre_sweep_worker.py --work-dir <run dir>
 | `parameters` | required | dict of lists — the sweep values |
 | `sweep_mode` | `cross_product` | or `zip` (point count = the first list's length) |
 | `spectre_cmd` | `spectre` | executable (absolute or bare for PATH lookup) |
-| `spectre_args` | `[]` | extra tokens appended to the command |
+| `spectre_args` | `[]` | extra tokens appended to the command (`++aps +mt` is the usual pair; no `-env ade` — see `.info` files below) |
 | `output_format` | `psfascii` | parser requirement — keep psfascii |
 | `netlist_template` | `template.scs` | must equal the template file in the run dir |
 | `timeout_per_point` | `600` | seconds per point |
 | `max_parallel` | `4` | worker thread-pool concurrency |
 | `cshrc_path` | `null` | wrap as `csh -c "source <path>; <cmd>"` (cluster envs) |
 | `metrics_required` | `[]` | signal names that must exist, else the point is partial |
-| `signals_from` | `none` | `psf_info` reads non-swept `*.info` scalars into point_meta |
+| `signals_from` | `none` | `psf_info` reads non-swept `*.info` scalars into point_meta — the one path that reads `.info` files |
 | `license_wait_extension_sec` | `120` | one-shot deadline extension on license wait |
 | `raw_progress_extension_sec` | `120` | one-shot extension when the raw dir receives files |
 
@@ -127,6 +127,10 @@ Before a point is killed, two one-shot deadline extensions may fire: a `Waiting 
 ### Exit codes and rerun semantics
 
 `0` = all points success/partial; `1` = some point failed; `2` = startup / config / template / executable error (see `errlog.txt`). The worker always re-runs every combination and overwrites point dirs — there is no resume; guarding a directory against accidental re-runs is the caller's business.
+
+### `.info` files
+
+Do not generate `.info` files by default: leave `-env ade` out of `spectre_args`, and delete the `info what=… where=rawfile` statements an ADE-exported netlist carries — those statements are what fills every point's raw directory with `element.info`, `outputParameter.info`, `modelParameter.info` and the like (megabytes per point). The worker never reads `.info` files: its per-point `signals_available` lists the swept files only, and `signals_from: psf_info` is the one opt-in that reads them. When a result genuinely lives in an `.info` file and you must read one yourself, read the head first: the sections before VALUE (HEADER, TYPE, SWEEP, TRACE) carry the names, and the VALUE section after them is the bulk data — so look at the header, then stream the data part.
 
 ## Binary PSF is unreadable — ask before rerunning as psfascii
 

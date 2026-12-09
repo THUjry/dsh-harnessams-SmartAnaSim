@@ -34,7 +34,7 @@ sweep_config.json contract:
     "parameters": { "<name>": [values...] },
     "sweep_mode": "cross_product" | "zip",
     "spectre_cmd": "spectre",
-    "spectre_args": ["++aps", "+mt", "-env", "ade"],
+    "spectre_args": ["++aps", "+mt"],
     "output_format": "psfascii",
     "netlist_template": "template.scs",
     "timeout_per_point": 600,
@@ -71,7 +71,7 @@ from common.common_sweep_engine import (  # noqa: E402
     generate_combinations, init_worker_state, point_name, utc_now,
     write_errlog, write_progress, write_simulator,
 )
-from spectre.spectre_psf_parse import parse_psf_ascii_file, scalar_signals  # noqa: E402
+from spectre.spectre_psf_parse import scalar_signals  # noqa: E402
 
 print_lock = threading.Lock()
 
@@ -115,7 +115,12 @@ def build_spectre_cmd(spectre_cmd, spectre_args, output_format, netlist_path,
 
 
 def scan_signals(raw_dir):
-    """Names of PSF signals available for this point (bounded, diagnostic only)."""
+    """Names of PSF signals available for this point (bounded, diagnostic only).
+
+    Names come from the swept files only. ``*.info`` files are never read
+    here: they are the bulk of a raw directory and parsing one costs seconds
+    per point. ``signals_from: psf_info`` is the opt-in path that reads them.
+    """
     if not os.path.isdir(raw_dir):
         return []
     names = set()
@@ -124,9 +129,7 @@ def scan_signals(raw_dir):
             path = os.path.join(raw_dir, name)
             if not os.path.isfile(path):
                 continue
-            if name.endswith(".info"):
-                names.update(parse_psf_ascii_file(path).data.keys())
-            elif name.endswith((".tran", ".dc", ".ac")):
+            if name.endswith((".tran", ".dc", ".ac")):
                 names.add(re.sub(r"\.(tran|dc|ac)+$", "", name))
     except OSError:
         pass
@@ -434,6 +437,11 @@ def main(argv=None):
         return 2
     write_simulator(work_dir, "spectre")
     init_worker_state(work_dir, len(combos))
+    # The start frame: a poll reading the batch directory before the first
+    # point lands must see this run's own 0 of N, never whatever progress
+    # file an earlier run left behind. Every later frame follows the 30 s
+    # cadence.
+    write_progress(work_dir, names, combos, toolchain=toolchain)
 
     total = len(combos)
     # global budget accounts for both per-point extensions (license wait and
